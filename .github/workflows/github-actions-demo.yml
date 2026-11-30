@@ -17,22 +17,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Connexion au VPN
+        timeout-minutes: 3
         env:
           VPN_HOST: ${{ secrets.VPN_HOST }}
           VPN_USER: ${{ secrets.VPN_USER }}
           VPN_PASSWORD: ${{ secrets.VPN_PASSWORD }}
           VPN_SERVERCERT: ${{ secrets.VPN_SERVERCERT }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq openconnect
-          printf '%s' "$VPN_PASSWORD" | sudo openconnect \
+          sudo NEEDRESTART_MODE=a apt-get update -qq
+          sudo NEEDRESTART_MODE=a apt-get install -y -qq --no-install-recommends openconnect
+          printf '%s' "$VPN_PASSWORD" | sudo nohup openconnect \
             --protocol=anyconnect --user="$VPN_USER" \
             --passwd-on-stdin --servercert "$VPN_SERVERCERT" \
-            --background --pid-file=/tmp/openconnect.pid \
-            "$VPN_HOST" > /tmp/openconnect.log 2>&1
-          for i in $(seq 1 20); do
+            "$VPN_HOST" > /tmp/openconnect.log 2>&1 &
+          for i in $(seq 1 30); do
             ip -br addr | grep -q tun && break
             sleep 1
           done
+          echo "---- journal OpenConnect ----"
+          cat /tmp/openconnect.log || true
           ip -br addr | grep tun
 
       - name: Configurer SSH
