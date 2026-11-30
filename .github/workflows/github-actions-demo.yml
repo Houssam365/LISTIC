@@ -109,6 +109,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Connexion au VPN
         env:
@@ -121,8 +122,13 @@ jobs:
           printf '%s' "$VPN_PASSWORD" | sudo openconnect \
             --protocol=anyconnect --user="$VPN_USER" \
             --passwd-on-stdin --servercert "$VPN_SERVERCERT" \
-            --background "$VPN_HOST"
-          sleep 8
+            --background --pid-file=/tmp/openconnect.pid \
+            "$VPN_HOST" > /tmp/openconnect.log 2>&1
+          for i in $(seq 1 20); do
+            ip -br addr | grep -q tun && break
+            sleep 1
+          done
+          ip -br addr | grep tun
 
       - name: Tester l'accès au serveur
         env:
