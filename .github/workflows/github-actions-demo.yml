@@ -100,7 +100,11 @@
 #             docker image prune -f
 
 name: Test VPN
-on: workflow_dispatch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:
@@ -111,11 +115,13 @@ jobs:
           VPN_HOST: ${{ secrets.VPN_HOST }}
           VPN_USER: ${{ secrets.VPN_USER }}
           VPN_PASSWORD: ${{ secrets.VPN_PASSWORD }}
+          VPN_SERVERCERT: ${{ secrets.VPN_SERVERCERT }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq openconnect
           printf '%s' "$VPN_PASSWORD" | sudo openconnect \
             --protocol=anyconnect --user="$VPN_USER" \
-            --passwd-on-stdin --background "$VPN_HOST"
+            --passwd-on-stdin --servercert "$VPN_SERVERCERT" \
+            --background "$VPN_HOST"
           sleep 8
 
       - name: Tester l'accès au serveur
