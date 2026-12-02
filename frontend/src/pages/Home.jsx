@@ -1,133 +1,159 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search, ArrowRight } from 'lucide-react';
 import api from '../lib/api';
-import { Link } from 'react-router-dom';
-import { Search, Mail, Phone, Building, BookOpen, FolderOpen, GraduationCap } from 'lucide-react';
-import { motion as Motion } from 'framer-motion';
+import ResearcherCard from '../components/ResearcherCard';
+import Initials from '../components/Initials';
+import { categoryLabel, counts } from '../lib/cardTheme';
+
+const GUTTER = 'mx-auto w-full max-w-[1360px] px-5 md:px-8 lg:px-12';
+const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function Home() {
     const [researchers, setResearchers] = useState([]);
-    const [query, setQuery] = useState('');
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
+    const [params, setParams] = useSearchParams();
+
+    const query = params.get('q') || '';
+    const category = params.get('categorie') || 'all';
+    const sort = params.get('tri') || 'nom';
+    const view = params.get('vue') || 'liste';
+
+    const setParam = (key, value, fallback) => {
+        const next = new URLSearchParams(params);
+        if (!value || value === fallback) next.delete(key); else next.set(key, value);
+        setParams(next, { replace: true });
+    };
 
     useEffect(() => {
-        // Use /api/researchers/cards which includes pub_count & project_count from local DB
+        // /cards includes pub_count and project_count from the local DB; fall back to the basic endpoint.
         api.get('/api/researchers/cards')
-            .then(res => {
-                setResearchers(res.data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error(err);
-                // Fallback to basic endpoint
-                api.get('/researchers').then(r => {
-                    setResearchers(r.data);
-                    setLoading(false);
-                });
-            });
+            .then(res => { setResearchers(res.data); setLoading(false); })
+            .catch(() => api.get('/researchers')
+                .then(r => { setResearchers(r.data); setLoading(false); })
+                .catch(() => { setError(true); setLoading(false); }));
     }, []);
 
-    const q = query.toLowerCase();
-    const filtered = researchers.filter(r =>
-        r.name.toLowerCase().includes(q) ||
-        (r.email && r.email.toLowerCase().includes(q))
-    );
+    const categories = useMemo(() => [...new Set(researchers.map(r => r.category).filter(Boolean))].sort(), [researchers]);
+
+    const filtered = useMemo(() => {
+        const q = norm(query);
+        const list = researchers.filter(r =>
+            (category === 'all' || r.category === category) &&
+            (!q || norm(r.name).includes(q) || norm(r.email).includes(q)));
+        const byName = (a, b) => a.name.localeCompare(b.name, 'fr');
+        return list.sort(sort === 'categorie'
+            ? (a, b) => (a.category || '').localeCompare(b.category || '', 'fr') || byName(a, b)
+            : byName);
+    }, [researchers, query, category, sort]);
+
+    const hasFilters = Boolean(query) || category !== 'all';
+    const reset = () => setParams(new URLSearchParams(), { replace: true });
 
     return (
-        <div className="max-w-7xl mx-auto px-6 pb-20">
-            <div className="text-center mb-12">
-                <h1 className="text-5xl font-extrabold text-slate-800 dark:text-white mb-4">
-                    Découvrez l'Excellence <span className="text-blue-600">Scientifique</span>
-                </h1>
-                <p className="text-slate-500 text-lg">Explorez les profils et l'impact des membres du laboratoire LISTIC.</p>
+        <div className="pb-20">
+            <section className={`${GUTTER} pt-12 pb-8 md:pt-16`}>
+                <p className="kicker mb-3">Annuaire</p>
+                <h1 className="text-[clamp(2rem,3vw,3rem)] leading-[1.08]">Les chercheurs du laboratoire</h1>
+                <p className="mt-3 max-w-[720px] text-ink-2">Profils, publications et projets des membres du LISTIC.</p>
+            </section>
 
-                <div className="mt-8 relative max-w-xl mx-auto">
-                    <Search className="absolute left-4 top-3.5 text-slate-400 w-5 h-5" />
-                    <input
-                        type="text"
-                        className="w-full pl-12 pr-4 py-3 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                        placeholder="Rechercher des chercheurs..."
-                        value={query}
-                        onChange={e => setQuery(e.target.value)}
-                    />
+            <section aria-label="Recherche et filtres" className="border-y border-rule bg-surface py-5">
+                <div className={`${GUTTER} flex flex-col gap-4 lg:flex-row lg:items-end`}>
+                    <div className="flex-1">
+                        <label htmlFor="q" className="field-label">Rechercher un chercheur</label>
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-muted" aria-hidden="true" />
+                            <input
+                                id="q" type="search" className="field !pl-10"
+                                placeholder="Nom ou adresse e-mail"
+                                value={query} onChange={e => setParam('q', e.target.value, '')}
+                            />
+                        </div>
+                    </div>
+                    <div>
+                        <label htmlFor="cat" className="field-label">Catégorie</label>
+                        <select id="cat" className="field lg:w-56" value={category} onChange={e => setParam('categorie', e.target.value, 'all')}>
+                            <option value="all">Toutes</option>
+                            {categories.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="tri" className="field-label">Trier par</label>
+                        <select id="tri" className="field lg:w-44" value={sort} onChange={e => setParam('tri', e.target.value, 'nom')}>
+                            <option value="nom">Nom</option>
+                            <option value="categorie">Catégorie</option>
+                        </select>
+                    </div>
+                    <div role="group" aria-label="Affichage" className="flex">
+                        {[['liste', 'Liste'], ['cartes', 'Cartes']].map(([v, l]) => (
+                            <button
+                                key={v} type="button" aria-pressed={view === v}
+                                onClick={() => setParam('vue', v, 'liste')}
+                                className={`btn border border-control first:rounded-r-none last:rounded-l-none last:border-l-0 ${view === v ? 'bg-selected font-semibold text-ink' : 'text-ink-2 hover:bg-subtle'}`}
+                            >{l}</button>
+                        ))}
+                    </div>
                 </div>
-            </div>
+            </section>
 
-            {loading ? (
-                <div className="flex flex-col items-center justify-center py-20 gap-4">
-                    <div className="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
-                    <p className="text-slate-400 animate-pulse">Chargement des chercheurs...</p>
+            <section className={`${GUTTER} pt-6`}>
+                <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <p className="text-sm text-ink-2" role="status" aria-live="polite">
+                        {loading ? 'Chargement…' : `${filtered.length} chercheur${filtered.length > 1 ? 's' : ''}`}
+                    </p>
+                    {hasFilters && (
+                        <>
+                            <ul className="flex flex-wrap gap-2">
+                                {query && <li className="rounded border border-control px-2 py-0.5 text-sm">Recherche : « {query} »</li>}
+                                {category !== 'all' && <li className="rounded border border-control px-2 py-0.5 text-sm">Catégorie : {categoryLabel(category)}</li>}
+                            </ul>
+                            <button type="button" onClick={reset} className="btn-text text-sm">Réinitialiser</button>
+                        </>
+                    )}
                 </div>
-            ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {filtered.map((r, i) => (
-                        <Motion.div
-                            key={r._unique_id}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.03 }}
-                        >
-                            <Link to={`/researcher/${r._unique_id}`} className="block group">
-                                <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-xl border border-slate-100 dark:border-slate-700 transition-all duration-300 transform group-hover:-translate-y-1">
-                                    {/* Header */}
-                                    <div className="flex items-center space-x-4 mb-4">
-                                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xl flex-shrink-0">
-                                            {r.name.charAt(0)}
-                                        </div>
-                                        <div className="min-w-0">
-                                            <h3 className="font-bold text-slate-800 dark:text-white text-lg group-hover:text-blue-600 transition truncate">{r.name}</h3>
-                                            <span className="text-xs font-semibold px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-                                                {r.category?.replace(/_/g, ' ')}
-                                            </span>
-                                        </div>
-                                    </div>
 
-                                    {/* Stats from DB warehouse */}
-                                    <div className="flex flex-wrap gap-2 mb-4">
-                                        <span className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 rounded-xl text-sm font-semibold">
-                                            <BookOpen className="w-3.5 h-3.5" />
-                                            {r.pub_count ?? '–'} Pubs
-                                        </span>
-                                        {(r.project_count > 0) && (
-                                        <span className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 rounded-xl text-sm font-semibold">
-                                            <FolderOpen className="w-3.5 h-3.5" />
-                                            {r.project_count} Projets
-                                        </span>
-                                        )}
-                                        {r.phd_count > 0 && (
-                                            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300 rounded-xl text-sm font-semibold">
-                                                <GraduationCap className="w-3.5 h-3.5" />
-                                                {r.phd_count} Thèses
-                                            </span>
-                                        )}
-                                    </div>
+                {error && (
+                    <p role="alert" className="border border-danger p-4 text-danger">
+                        Impossible de charger les chercheurs. Vérifiez que le serveur est disponible, puis rechargez la page.
+                    </p>
+                )}
 
-                                    {/* Contact Info */}
-                                    <div className="space-y-1.5 text-sm text-slate-500 dark:text-slate-400">
-                                        {r.email && (
-                                            <div className="flex items-center space-x-2">
-                                                <Mail className="w-4 h-4 flex-shrink-0" />
-                                                <span className="truncate">{r.email.replace(/ -@- | @ | @ /g, '@')}</span>
-                                            </div>
-                                        )}
-                                        {r.phone && (
-                                            <div className="flex items-center space-x-2">
-                                                <Phone className="w-4 h-4 flex-shrink-0" />
-                                                <span className="truncate">{Array.isArray(r.phone) ? r.phone[0] : r.phone}</span>
-                                            </div>
-                                        )}
-                                        {r.office && (
-                                            <div className="flex items-center space-x-2">
-                                                <Building className="w-4 h-4 flex-shrink-0" />
-                                                <span>{r.office}</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </Link>
-                        </Motion.div>
-                    ))}
-                </div>
-            )}
+                {!loading && !error && filtered.length === 0 && (
+                    <div className="border-t border-rule py-12">
+                        <h2 className="text-2xl">Aucun résultat</h2>
+                        <p className="mt-2 text-ink-2">Aucun chercheur ne correspond à ces critères.</p>
+                        <button type="button" onClick={reset} className="btn-secondary mt-4">Réinitialiser les filtres</button>
+                    </div>
+                )}
+
+                {!error && filtered.length > 0 && view === 'liste' && (
+                    <ul className="border-t border-rule">
+                        {filtered.map(r => (
+                            <li key={r._unique_id} className="rule-row">
+                                <Link to={`/researcher/${r._unique_id}`} className="group grid items-center gap-x-4 gap-y-1 py-4 md:grid-cols-12 hover:bg-subtle">
+                                    <span className="flex items-center gap-3 md:col-span-5">
+                                        <Initials name={r.name} />
+                                        <span className="break-words font-semibold text-ink">{r.name}</span>
+                                    </span>
+                                    <span className="meta md:col-span-3">{categoryLabel(r.category)}</span>
+                                    <span className="text-sm tabular text-ink-2 md:col-span-3">{counts(r).join(' · ')}</span>
+                                    <ArrowRight className="hidden h-5 w-5 justify-self-end text-action md:block" aria-hidden="true" />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {!error && filtered.length > 0 && view === 'cartes' && (
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        {filtered.map(r => (
+                            <ResearcherCard key={r._unique_id} r={r} showContact profileHref={`/researcher/${r._unique_id}`} />
+                        ))}
+                    </div>
+                )}
+            </section>
         </div>
     );
 }

@@ -54,7 +54,6 @@ export default function TimeMachineSlider({ activeYear, onYearChange }) {
 
   useEffect(() => () => clearInterval(intervalRef.current), []);
 
-  const progress = ((activeYear - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * 100;
   const globalByYear = yearlyData?.global_by_year || {};
   const cumulative = Object.entries(globalByYear)
     .filter(([y]) => parseInt(y) <= activeYear)
@@ -63,30 +62,23 @@ export default function TimeMachineSlider({ activeYear, onYearChange }) {
   const maxYearCount = Math.max(...Object.values(globalByYear), 1);
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/10 backdrop-blur-xl
-      bg-gradient-to-r from-slate-900/90 via-indigo-950/50 to-slate-900/90 p-5 mt-6">
-
-      {/* Decorative background */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute -top-20 -left-20 w-60 h-60 rounded-full bg-indigo-600/10 blur-3xl" />
-        <div className="absolute -bottom-20 -right-20 w-60 h-60 rounded-full bg-violet-600/10 blur-3xl" />
-      </div>
+    <div className="relative rounded-lg border border-rule bg-surface p-5 mt-6">
 
       <div className="relative flex flex-wrap items-center gap-6">
         {/* Icon + label */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          <div className="p-2 rounded-xl bg-indigo-500/20 border border-indigo-500/30">
-            <Clock className="w-4 h-4 text-indigo-400" />
+          <div className="p-2 rounded bg-subtle border border-rule">
+            <Clock className="w-4 h-4 text-action" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-xs font-bold text-indigo-300 uppercase tracking-widest">Time Machine</p>
-            <p className="text-xs text-slate-500">Évolution du laboratoire</p>
+            <p className="kicker">Chronologie</p>
+            <p className="text-sm text-ink-2">Évolution du laboratoire</p>
           </div>
         </div>
 
         {/* Year display */}
         <div className="flex-shrink-0 text-center min-w-[80px]">
-          <div className="text-4xl font-black text-white leading-none tabular-nums overflow-hidden h-10 flex items-center justify-center">
+          <div className="text-4xl font-semibold text-ink leading-none tabular-nums overflow-hidden h-10 flex items-center justify-center">
             <AnimatedNumber value={activeYear} />
           </div>
           <p className="text-xs text-slate-500 mt-0.5">Année</p>
@@ -95,14 +87,14 @@ export default function TimeMachineSlider({ activeYear, onYearChange }) {
         {/* Stats */}
         <div className="flex gap-4 flex-shrink-0">
           <div className="text-center">
-            <div className="text-lg font-bold text-emerald-400 tabular-nums h-7 flex items-center">
+            <div className="text-lg font-bold text-action tabular-nums h-7 flex items-center">
               <AnimatedNumber value={thisYear} />
             </div>
             <p className="text-xs text-slate-500">pubs cette année</p>
           </div>
           <div className="w-px bg-white/10" />
           <div className="text-center">
-            <div className="text-lg font-bold text-blue-400 tabular-nums h-7 flex items-center">
+            <div className="text-lg font-bold text-ink tabular-nums h-7 flex items-center">
               <AnimatedNumber value={cumulative} />
             </div>
             <p className="text-xs text-slate-500">cumulées jusqu'ici</p>
@@ -123,8 +115,8 @@ export default function TimeMachineSlider({ activeYear, onYearChange }) {
                     key={y}
                     style={{ height: `${Math.max(4, heightPct)}%` }}
                     className={`flex-1 rounded-t-sm transition-all duration-300 cursor-pointer ${
-                      isPast ? 'bg-indigo-400' : 'bg-slate-700'
-                    } ${y === activeYear ? 'bg-white' : ''}`}
+                      y === activeYear ? 'bg-ink' : isPast ? 'bg-action' : 'bg-control'
+                    }`}
                     onClick={() => onYearChange(y)}
                     title={`${y}: ${count} pubs`}
                   />
@@ -142,14 +134,14 @@ export default function TimeMachineSlider({ activeYear, onYearChange }) {
               step={1}
               value={activeYear}
               onChange={e => { stopPlay(); onYearChange(+e.target.value); }}
-              className="w-full accent-indigo-400 cursor-pointer h-1.5"
-              style={{
-                background: `linear-gradient(to right, #818cf8 ${progress}%, #334155 ${progress}%)`
-              }}
+              aria-label="Année"
+              aria-valuetext={`${activeYear}`}
+              className="w-full cursor-pointer h-1.5"
+              style={{ accentColor: 'rgb(var(--action))' }}
             />
           </div>
 
-          <div className="flex justify-between text-xs text-slate-600">
+          <div className="flex justify-between text-sm text-ink-2">
             <span>{MIN_YEAR}</span>
             {Array.from({ length: 3 }, (_, i) => MIN_YEAR + Math.round((MAX_YEAR - MIN_YEAR) * (i + 1) / 4)).map(y => (
               <span key={y}>{y}</span>

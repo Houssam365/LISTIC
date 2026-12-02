@@ -32,7 +32,7 @@ export default function ExportWidget({ data, jsonFilename, csvOptions = [], forc
         <div className="relative z-50" ref={menuRef}>
             <button
                 onClick={toggleOpen}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg shadow-sm border transition-all duration-300 font-medium text-sm
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg  border transition-all duration-300 font-medium text-sm
                     ${forceDark
                         ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400 border-slate-700'
                         : 'bg-white hover:bg-slate-50 text-indigo-600 border-indigo-100'
@@ -48,7 +48,7 @@ export default function ExportWidget({ data, jsonFilename, csvOptions = [], forc
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className={`absolute right-0 mt-2 w-72 rounded-xl shadow-xl border overflow-hidden p-2 ${containerClasses}`}
+                        className={`absolute right-0 mt-2 w-72 rounded-xl  border overflow-hidden p-2 ${containerClasses}`}
                     >
                         <div className="flex flex-col gap-1">
                             <div className="px-3 py-2 text-xs font-bold uppercase opacity-50 tracking-wider">

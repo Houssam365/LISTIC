@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import {
   TrendingUp, TrendingDown, AlertTriangle, Star,
   Zap, Users, BookOpen, Award, Activity
@@ -8,14 +8,14 @@ import api from '../lib/api';
 
 // ─── Mapping sobres (pas de couleurs "IA" criardes) ─────────────────────────
 const INSIGHT_CONFIG = {
-  growth:      { icon: TrendingUp,   accent: '#22c55e', label: 'TENDANCE',            bg: 'bg-emerald-500/8 dark:bg-emerald-500/10', border: 'border-emerald-500/25', text: 'text-emerald-600 dark:text-emerald-400' },
-  warning:     { icon: AlertTriangle, accent: '#f59e0b', label: 'ATTENTION',           bg: 'bg-amber-500/8 dark:bg-amber-500/10',    border: 'border-amber-500/25',   text: 'text-amber-600 dark:text-amber-400' },
-  star:        { icon: Star,          accent: '#3b82f6', label: 'TOP RESEARCHER',      bg: 'bg-blue-500/8 dark:bg-blue-500/10',      border: 'border-blue-500/25',    text: 'text-blue-600 dark:text-blue-400' },
-  synergy:     { icon: Zap,           accent: '#8b5cf6', label: 'SYNERGIE',            bg: 'bg-slate-500/8 dark:bg-white/5',         border: 'border-slate-300/50 dark:border-white/10', text: 'text-slate-600 dark:text-slate-300' },
-  team:        { icon: Users,         accent: '#0ea5e9', label: 'VITALITÉ DU LABO',   bg: 'bg-sky-500/8 dark:bg-sky-500/8',         border: 'border-sky-500/20',     text: 'text-sky-600 dark:text-sky-400' },
-  publication: { icon: BookOpen,      accent: '#6366f1', label: 'PATRIMOINE SCIENTIFIQUE', bg: 'bg-indigo-500/8 dark:bg-indigo-500/8', border: 'border-indigo-500/20', text: 'text-indigo-600 dark:text-indigo-400' },
-  award:       { icon: Award,         accent: '#f59e0b', label: 'ANNÉE RECORD',        bg: 'bg-amber-500/8 dark:bg-amber-500/8',     border: 'border-amber-500/20',   text: 'text-amber-600 dark:text-amber-400' },
-  decline:     { icon: TrendingDown,  accent: '#ef4444', label: 'BAISSE',              bg: 'bg-red-500/8 dark:bg-red-500/8',         border: 'border-red-500/20',     text: 'text-red-600 dark:text-red-400' },
+  growth:      { icon: TrendingUp,   accent: '#3fae5b', label: 'TENDANCE',            bg: 'bg-emerald-500/8 dark:bg-emerald-500/10', border: 'border-emerald-500/25', text: 'text-emerald-600 dark:text-emerald-400' },
+  warning:     { icon: AlertTriangle, accent: '#a3b18a', label: 'ATTENTION',           bg: 'bg-amber-500/8 dark:bg-amber-500/10',    border: 'border-amber-500/25',   text: 'text-amber-600 dark:text-amber-400' },
+  star:        { icon: Star,          accent: '#2f9e5f', label: 'TOP RESEARCHER',      bg: 'bg-blue-500/8 dark:bg-blue-500/10',      border: 'border-blue-500/25',    text: 'text-blue-600 dark:text-blue-400' },
+  synergy:     { icon: Zap,           accent: '#0f766e', label: 'SYNERGIE',            bg: 'bg-slate-500/8 dark:bg-white/5',         border: 'border-slate-300/50 dark:border-white/10', text: 'text-slate-600 dark:text-slate-300' },
+  team:        { icon: Users,         accent: '#6b9e3a', label: 'VITALITÉ DU LABO',   bg: 'bg-sky-500/8 dark:bg-sky-500/8',         border: 'border-sky-500/20',     text: 'text-sky-600 dark:text-sky-400' },
+  publication: { icon: BookOpen,      accent: '#1f7a4a', label: 'PATRIMOINE SCIENTIFIQUE', bg: 'bg-indigo-500/8 dark:bg-indigo-500/8', border: 'border-indigo-500/20', text: 'text-indigo-600 dark:text-indigo-400' },
+  award:       { icon: Award,         accent: '#a3b18a', label: 'ANNÉE RECORD',        bg: 'bg-amber-500/8 dark:bg-amber-500/8',     border: 'border-amber-500/20',   text: 'text-amber-600 dark:text-amber-400' },
+  decline:     { icon: TrendingDown,  accent: '#166534', label: 'BAISSE',              bg: 'bg-red-500/8 dark:bg-red-500/8',         border: 'border-red-500/20',     text: 'text-red-600 dark:text-red-400' },
 };
 
 function InsightCard({ insight, index }) {
@@ -30,42 +30,27 @@ function InsightCard({ insight, index }) {
   const unitPart = insight.metric ? insight.metric.replace(/[0-9.%+-]/g, '').trim() : '';
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, scale: 0.95, y: 20 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ duration: 0.4, delay: index * 0.1, ease: "easeOut" }}
-      whileHover={{ y: -4, scale: 1.01 }}
-      className={`relative group overflow-hidden rounded-3xl border p-5 md:p-6 transition-all duration-300 ${cfg.bg} ${cfg.border} backdrop-blur-md shadow-sm hover:shadow-lg ${isFeatured ? 'md:col-span-2 xl:col-span-2' : ''}`}
+    <div
+      className={`relative group overflow-hidden rounded-lg border p-5 md:p-6 ${cfg.bg} ${cfg.border}    ${isFeatured ? 'md:col-span-2 xl:col-span-2' : ''}`}
     >
-      {/* Background glow effect based on accent color */}
-      <div 
-        className="absolute -right-20 -top-20 w-40 h-40 blur-[60px] opacity-20 group-hover:opacity-40 transition-opacity duration-700 rounded-full pointer-events-none"
-        style={{ backgroundColor: cfg.accent }}
-      />
-      <div 
-        className="absolute -left-10 -bottom-10 w-32 h-32 blur-[50px] opacity-10 group-hover:opacity-30 transition-opacity duration-700 rounded-full pointer-events-none delay-100"
-        style={{ backgroundColor: cfg.accent }}
-      />
 
       <div className="relative z-10 flex flex-col h-full justify-between gap-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className={`p-2.5 rounded-xl bg-white/80 dark:bg-black/20 shadow-sm border border-white/40 dark:border-white/10 ${cfg.text}`}>
+            <div className={`p-2.5 rounded-xl bg-white/80 dark:bg-black/20  border border-white/40 dark:border-white/10 ${cfg.text}`}>
               <Icon className={`${isFeatured ? 'w-5 h-5' : 'w-4 h-4'}`} />
             </div>
-            <span className={`text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-widest border bg-white/60 dark:bg-black/20 backdrop-blur-md ${cfg.text} border-current/20`}>
+            <span className={`text-[0.8125rem] font-bold px-2.5 py-1 rounded-lg uppercase tracking-widest border bg-white/60 dark:bg-black/20  ${cfg.text} border-current/20`}>
               {cfg.label}
             </span>
           </div>
           {insight.metric && (
              <div className="flex flex-col items-end">
-               <span className={`text-3xl ${isFeatured ? 'md:text-4xl' : ''} font-black tracking-tighter ${cfg.text} drop-shadow-sm leading-none`}>
+               <span className={`text-3xl ${isFeatured ? 'md:text-4xl' : ''} font-black tracking-tighter ${cfg.text} drop- leading-none`}>
                  {numberPart}
                </span>
                {unitPart && (
-                 <span className={`text-[10px] font-bold uppercase tracking-wider mt-1 ${cfg.text} opacity-70`}>
+                 <span className={`text-[0.8125rem] font-bold uppercase tracking-wider mt-1 ${cfg.text} opacity-70`}>
                    {unitPart}
                  </span>
                )}
@@ -79,7 +64,7 @@ function InsightCard({ insight, index }) {
           </p>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -164,9 +149,7 @@ export default function IntelligenceSummary() {
     <div className="mb-6">
       {/* Header — sobre, pas de dégradé violet criard */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl
-          bg-slate-100 dark:bg-white/5
-          border border-slate-200 dark:border-white/10">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
           <Activity className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
           <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-widest">
             Synthèse Algorithmique

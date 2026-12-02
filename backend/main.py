@@ -4,18 +4,22 @@ import asyncio
 import unicodedata
 from datetime import datetime
 from typing import List, Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+from auth import admin_token_configured, require_admin
 from services.hal import get_hal_stats, get_project_stats, get_listic_stats
 from services.dblp import get_dblp_stats
 from services.advanced_stats import get_aggregated_stats, compute_collaborations
-from services.ml_clustering import perform_clustering
+from services.domain_clustering import perform_clustering
 from services.adum import fetch_listic_theses, compare_with_db as adum_compare
 from services.listic_scraper import compare_website_with_db
-from pydantic import BaseModel
+from intelligence.api import create_intelligence_router
+from intelligence.retrieval.service import search_index_cache
+from pydantic import BaseModel, Field
 
 app = FastAPI(title="LISTIC Dashboard API", version="2.0.0")
+app.include_router(create_intelligence_router(lambda: db))
 
 MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
 DB_NAME = "listic_db"
@@ -42,13 +46,34 @@ sync_status = {
     "adum": {"status": "never", "last_sync": None, "count": 0},
 }
 
+DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+
+
+def parse_cors_origins(value: Optional[str]) -> List[str]:
+    return [o.strip() for o in (value or DEFAULT_CORS_ORIGINS).split(",") if o.strip()]
+
+
+# The API has no cookie or session auth, so credentials stay off.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=parse_cors_origins(os.getenv("CORS_ORIGINS")),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+# Category value as stored in `researchers` (accented, unlike the old "emerites" literal).
+MATCHMAKING_CANDIDATE_CATEGORIES = ["enseignants_chercheurs", "chercheurs_associes", "émérite"]
+
+INDEXES = [
+    ("publications", [("halId_s", 1)], {"unique": True}),
+    ("publications", [("listic_author_ids", 1)], {}),
+    ("publications", [("producedDateY_i", 1)], {}),
+    ("researchers", [("_unique_id", 1)], {"unique": True}),
+    ("researchers", [("category", 1)], {}),
+    ("projects", [("_unique_id", 1)], {"unique": True}),
+    ("doctorants", [("_unique_id", 1)], {"unique": True}),
+]
 
 
 # ── Models ────────────────────────────────────────────────────────────────────
@@ -59,8 +84,10 @@ class AggregatedRequest(BaseModel):
 
 
 class ClusterRequest(BaseModel):
-    granularity: float = 0.5
+    granularity: float = Field(0.5, ge=0.0, le=1.0)
     researcher_ids: Optional[List[str]] = None
+    start_year: Optional[int] = Field(None, ge=1900, le=2100)
+    end_year: Optional[int] = Field(None, ge=1900, le=2100)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -128,10 +155,74 @@ async def seed_data():
                 with open(DATA_PATH_DOCTORANTS, "r", encoding="utf-8") as f:
                     docs = json.load(f)
                 if docs:
+                    # Export has {"$oid": ...} _id values, which MongoDB rejects on insert.
+                    for d in docs:
+                        d.pop("_id", None)
                     await db.doctorants.insert_many(docs)
                     print(f"Inserted {len(docs)} doctorants.")
             except Exception as e:
                 print(f"Error seeding doctorants: {e}")
+
+
+# ── Indexes ────────────────────────────────────────────────────────────────────
+async def ensure_indexes():
+    for collection, keys, options in INDEXES:
+        try:
+            await db[collection].create_index(keys, **options)
+        except Exception as e:
+            print(f"Index {collection}{keys} not created: {e}")
+
+
+# ── Sync runs (shared by the schedulers and the manual triggers) ──────────────
+_background_tasks: set = set()
+
+
+def _spawn(coro):
+    task = asyncio.create_task(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+
+def _claim_sync(source: str) -> bool:
+    """Mark a source as syncing; False when a run is already in progress."""
+    if sync_status[source]["status"] == "syncing":
+        return False
+    sync_status[source]["status"] = "syncing"
+    return True
+
+
+async def _run_hal_sync():
+    """Caller must have claimed the source with _claim_sync."""
+    from services.sync_worker import sync_hal_publications
+    state = sync_status["hal"]
+    try:
+        result = await sync_hal_publications()
+        state["status"] = result.status
+        state["errors"] = result.errors[:5]
+        if result.status != "error":
+            state["last_sync"] = datetime.utcnow().isoformat()
+        state["count"] = await db.publications.count_documents({})
+        search_index_cache.invalidate()
+        print(f"HAL sync {result.status}. {state['count']} publications in warehouse.")
+    except Exception as e:
+        state["status"] = "error"
+        state["errors"] = [str(e)]
+        print(f"HAL sync error: {e}")
+
+
+async def _run_adum_sync():
+    """Caller must have claimed the source with _claim_sync."""
+    state = sync_status["adum"]
+    try:
+        theses = await fetch_listic_theses()
+        state["status"] = "completed"
+        state["last_sync"] = datetime.utcnow().isoformat()
+        state["count"] = len(theses)
+        state["last_data"] = theses
+        print(f"ADUM sync completed. {len(theses)} theses fetched.")
+    except Exception as e:
+        state["status"] = "error"
+        print(f"ADUM sync error: {e}")
 
 
 # ── Auto-sync background tasks ─────────────────────────────────────────────────
@@ -139,36 +230,17 @@ async def _run_hal_sync_loop():
     """Run HAL sync every 6 hours automatically."""
     await asyncio.sleep(10)  # small delay after startup
     while True:
-        try:
-            sync_status["hal"]["status"] = "syncing"
-            from services.sync_worker import sync_hal_publications
-            await sync_hal_publications()
-            sync_status["hal"]["status"] = "completed"
-            sync_status["hal"]["last_sync"] = datetime.utcnow().isoformat()
-            count = await db.publications.count_documents({})
-            sync_status["hal"]["count"] = count
-            print(f"Auto HAL sync completed. {count} publications in warehouse.")
-        except Exception as e:
-            sync_status["hal"]["status"] = "error"
-            print(f"Auto HAL sync error: {e}")
-        await asyncio.sleep(6 * 3600)  # repeat every 6 hours
+        if _claim_sync("hal"):
+            await _run_hal_sync()
+        await asyncio.sleep(6 * 3600)
 
 
 async def _run_adum_sync_loop():
     """Run ADUM (theses.fr) sync every 24 hours."""
     await asyncio.sleep(30)
     while True:
-        try:
-            sync_status["adum"]["status"] = "syncing"
-            theses = await fetch_listic_theses()
-            sync_status["adum"]["status"] = "completed"
-            sync_status["adum"]["last_sync"] = datetime.utcnow().isoformat()
-            sync_status["adum"]["count"] = len(theses)
-            sync_status["adum"]["last_data"] = theses
-            print(f"Auto ADUM sync completed. {len(theses)} theses fetched.")
-        except Exception as e:
-            sync_status["adum"]["status"] = "error"
-            print(f"Auto ADUM sync error: {e}")
+        if _claim_sync("adum"):
+            await _run_adum_sync()
         await asyncio.sleep(24 * 3600)
 
 
@@ -178,9 +250,12 @@ async def startup_event():
     client = AsyncIOMotorClient(MONGODB_URL)
     db = client[DB_NAME]
     await seed_data()
+    await ensure_indexes()
+    if not admin_token_configured():
+        print("WARNING: LISTIC_ADMIN_TOKEN is not set; sync triggers are unauthenticated (local development only).")
     # Start auto-sync loops in background
-    asyncio.create_task(_run_hal_sync_loop())
-    asyncio.create_task(_run_adum_sync_loop())
+    _spawn(_run_hal_sync_loop())
+    _spawn(_run_adum_sync_loop())
 
 
 @app.on_event("shutdown")
@@ -206,7 +281,7 @@ async def get_sync_status():
     res_count = await db.researchers.count_documents({})
     return {
         "hal": {**sync_status["hal"], "total_publications": pub_count},
-        "adum": {**sync_status["adum"]},
+        "adum": {k: v for k, v in sync_status["adum"].items() if k != "last_data"},
         "database": {
             "researchers": res_count,
             "doctorants": doc_count,
@@ -216,28 +291,19 @@ async def get_sync_status():
 
 
 # ── Manual sync triggers ───────────────────────────────────────────────────────
-@app.get("/api/sync/hal")
+@app.post("/api/sync/hal", status_code=202, dependencies=[Depends(require_admin)])
 async def trigger_hal_sync():
-    from services.sync_worker import sync_hal_publications
-    asyncio.create_task(sync_hal_publications())
-    sync_status["hal"]["status"] = "syncing"
+    if not _claim_sync("hal"):
+        raise HTTPException(status_code=409, detail="HAL sync already running")
+    _spawn(_run_hal_sync())
     return {"message": "HAL sync started in background. Check /api/sync/status for progress."}
 
 
-@app.get("/api/sync/adum")
+@app.post("/api/sync/adum", status_code=202, dependencies=[Depends(require_admin)])
 async def trigger_adum_sync():
-    async def _do_sync():
-        sync_status["adum"]["status"] = "syncing"
-        try:
-            theses = await fetch_listic_theses()
-            sync_status["adum"]["status"] = "completed"
-            sync_status["adum"]["last_sync"] = datetime.utcnow().isoformat()
-            sync_status["adum"]["count"] = len(theses)
-            sync_status["adum"]["last_data"] = theses
-        except Exception as e:
-            sync_status["adum"]["status"] = "error"
-            print(f"ADUM sync error: {e}")
-    asyncio.create_task(_do_sync())
+    if not _claim_sync("adum"):
+        raise HTTPException(status_code=409, detail="ADUM sync already running")
+    _spawn(_run_adum_sync())
     return {"message": "ADUM (theses.fr) sync started in background."}
 
 
@@ -438,9 +504,15 @@ async def get_clustering(granularity: float = 0.5):
 
 
 # ── Clustering (POST — filtered researchers + granularity) ────────────────────
+async def run_clustering(req: ClusterRequest):
+    if req.start_year and req.end_year and req.start_year > req.end_year:
+        raise HTTPException(status_code=422, detail="start_year must not be after end_year")
+    return await perform_clustering(db, req.granularity, req.researcher_ids, req.start_year, req.end_year)
+
+
 @app.post("/api/analytics/cluster")
 async def post_clustering(request: ClusterRequest):
-    return await perform_clustering(db, request.granularity, request.researcher_ids)
+    return await run_clustering(request)
 
 
 # ── Data Sources comparison ───────────────────────────────────────────────────
@@ -752,9 +824,8 @@ async def get_matchmaking(uid: str, limit: int = 5):
             if not names_match(n, target_norm):
                 my_collaborator_norms.add(n)
 
-    candidate_categories = ["enseignants_chercheurs", "chercheurs_associes", "emerites"]
     all_researchers = await db.researchers.find(
-        {"_unique_id": {"$ne": uid}, "category": {"$in": candidate_categories}},
+        {"_unique_id": {"$ne": uid}, "category": {"$in": MATCHMAKING_CANDIDATE_CATEGORIES}},
         {"_id": 0, "_unique_id": 1, "name": 1}
     ).to_list(length=500)
 
@@ -902,31 +973,8 @@ async def get_yearly_stats():
 # ── Cluster bridges (Venn intersections) ─────────────────────────────────────
 @app.post("/api/analytics/cluster-bridges")
 async def get_cluster_bridges(req: ClusterRequest):
-    result = await perform_clustering(db, req.granularity, req.researcher_ids)
-    clusters = result.get("clusters", [])
-
-    # Pairwise keyword Jaccard similarity → fast, no extra DB queries
-    bridges = []
-    for i in range(len(clusters)):
-        for j in range(i + 1, len(clusters)):
-            ca, cb = clusters[i], clusters[j]
-            kw_a = set(kw.lower() for kw in ca.get("keywords", []))
-            kw_b = set(kw.lower() for kw in cb.get("keywords", []))
-            union = kw_a | kw_b
-            common = kw_a & kw_b
-            if not union:
-                continue
-            similarity = len(common) / len(union)
-            bridges.append({
-                "cluster_a_id": ca["cluster_id"],
-                "cluster_b_id": cb["cluster_id"],
-                "cluster_a_name": ca["name"],
-                "cluster_b_name": cb["name"],
-                "common_keywords": list(common)[:6],
-                "similarity": round(similarity * 100, 1),
-            })
-
-    return {**result, "bridges": bridges}
+    # Domains, student stars and inter-domain bridges are computed together.
+    return await run_clustering(req)
 
 
 # ── Bridge researchers (lazy-loaded on hover) ─────────────────────────────────

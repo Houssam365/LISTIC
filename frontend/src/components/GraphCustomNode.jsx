@@ -1,65 +1,20 @@
 import { Handle, Position } from '@xyflow/react';
-import React from 'react';
+import { nodeTypeLabel } from '../lib/networkTypes';
 
-/**
- * A stellar, modern glassmorphic node for React Flow.
- * Expects `data.color`, `data.label`, and optionally `data.type`.
- */
+// Flat node: surface, 1px rule, colour as a left marker; type is written as text.
 export default function GraphCustomNode({ data, selected }) {
-    const { color = '#3b82f6', label = 'Node', type = 'default' } = data;
-
-    // A subtle glowing effect based on the node's color, stronger when selected
-    const glowStyle = {
-        boxShadow: selected
-            ? `0 0 20px 2px ${color}80, inset 0 0 10px 1px ${color}40`
-            : `0 0 10px 1px ${color}40`,
-        borderColor: selected ? '#ffffff' : `${color}80`,
-    };
+    const { color = '#1F6B46', label = 'Nœud', type = 'default' } = data;
 
     return (
         <div
-            className={`relative min-w-[140px] max-w-[200px] rounded-xl border px-4 py-3 transition-all duration-300 ${
-                selected ? 'scale-105 z-50' : 'hover:scale-105 z-10 hover:z-40'
-            }`}
-            style={{
-                ...glowStyle,
-                background: 'rgba(15, 23, 42, 0.75)', // slate-900 with transparency
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-            }}
+            className={`min-w-[150px] max-w-[210px] rounded-lg border bg-surface px-3 py-2 text-left ${selected ? 'border-2 border-action' : 'border-control'}`}
+            style={{ borderLeftWidth: 6, borderLeftColor: color }}
         >
-            {/* Input Handle (Left) - hidden for root nodes usually, but dagre handles it */}
-            {type !== 'root' && (
-                <Handle
-                    type="target"
-                    position={Position.Left}
-                    className="w-3 h-3 border-2 border-slate-900 !bg-slate-300 transition-colors"
-                />
-            )}
-
-            <div className="flex flex-col items-center justify-center gap-1">
-                {/* Optional type accent badge or just clean text */}
-                <div
-                    className="w-10 h-1 rounded-full mb-1"
-                    style={{ backgroundColor: color }}
-                />
-                <span className="text-white text-sm font-semibold text-center leading-tight break-words line-clamp-3 w-full">
-                    {label}
-                </span>
-                {data.subLabel && (
-                    <span className="text-slate-400 text-xs text-center truncate w-full">
-                        {data.subLabel}
-                    </span>
-                )}
-            </div>
-
-            {/* Output Handle (Right) */}
-            <Handle
-                type="source"
-                position={Position.Right}
-                className="w-3 h-3 border-2 border-slate-900 transition-colors"
-                style={{ backgroundColor: color }}
-            />
+            {type !== 'root' && <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-0 !bg-muted" />}
+            <p className="meta">{nodeTypeLabel(type)}</p>
+            <p className="break-words text-sm font-semibold leading-tight text-ink line-clamp-3">{label}</p>
+            {data.subLabel && <p className="truncate text-sm text-ink-2">{data.subLabel}</p>}
+            <Handle type="source" position={Position.Right} className="!h-2 !w-2 !border-0 !bg-muted" />
         </div>
     );
 }

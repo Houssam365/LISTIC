@@ -30,3 +30,7 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local MongoDB binaries and data
+.mongo-bin/
+.mongo-data/

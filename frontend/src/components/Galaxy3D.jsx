@@ -158,7 +158,7 @@ export default function Galaxy3D({ onClose }) {
 
   const nodeColor = useCallback((node) => node.color, []);
   const nodeVal = useCallback((node) => node.val, []);
-  const linkColor = useCallback(() => 'rgba(99,102,241,0.25)', []);
+  const linkColor = useCallback(() => 'rgba(31,122,74,0.25)', []);
   const linkWidth = useCallback((link) => Math.max(0.5, (link.value || 1) * 0.25), []);
 
   return (
@@ -167,14 +167,14 @@ export default function Galaxy3D({ onClose }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-[150] flex flex-col"
-      style={{ background: 'radial-gradient(ellipse at center, #0d1117 0%, #020408 100%)' }}
+      style={{ background: '#0b130d' }}
     >
       <Stars />
 
       {/* Top bar */}
       <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-[0_0_20px_rgba(99,102,241,0.6)]">
+          <div className="w-9 h-9 rounded-full bg-action text-on-action flex items-center justify-center">
             <Zap className="w-4 h-4 text-white" />
           </div>
           <div>
@@ -184,7 +184,7 @@ export default function Galaxy3D({ onClose }) {
         </div>
 
         {/* Category legend */}
-        <div className="hidden md:flex items-center gap-4 bg-black/40 backdrop-blur-md rounded-xl px-4 py-2 border border-white/8">
+        <div className="hidden md:flex items-center gap-4 bg-black/40 rounded-xl px-4 py-2 border border-white/8">
           {[
             { color: '#60a5fa', label: 'Enseignants-chercheurs' },
             { color: '#34d399', label: 'Chercheurs' },
@@ -193,14 +193,14 @@ export default function Galaxy3D({ onClose }) {
           ].map(({ color, label }) => (
             <div key={label} className="flex items-center gap-1.5">
               <div className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}` }} />
+                style={{ backgroundColor: color }} />
               <span className="text-xs text-slate-400">{label}</span>
             </div>
           ))}
         </div>
 
         <button onClick={onClose}
-          className="flex items-center gap-2 px-4 py-2 bg-white/8 hover:bg-white/15 text-white rounded-xl border border-white/10 text-sm font-semibold transition backdrop-blur-sm">
+          className="flex items-center gap-2 px-4 py-2 bg-white/8 hover:bg-white/15 text-white rounded-xl border border-white/10 text-sm font-semibold transition">
           <X className="w-4 h-4" /> Fermer
         </button>
       </div>
@@ -208,8 +208,8 @@ export default function Galaxy3D({ onClose }) {
       {/* Loading overlay */}
       {loading && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none">
-          <div className="w-16 h-16 rounded-full border-2 border-indigo-500/30 border-t-indigo-500 animate-spin mb-4" />
-          <p className="text-indigo-300 font-semibold animate-pulse">Génération de la galaxie LISTIC…</p>
+          <div className="w-16 h-16 rounded-full border-2 border-rule border-t-action animate-spin mb-4" />
+          <p className="text-indigo-300 font-semibold">Génération de la galaxie LISTIC…</p>
           <p className="text-slate-600 text-sm mt-1">{graphData.nodes.length} chercheurs chargés</p>
         </div>
       )}
@@ -248,13 +248,13 @@ export default function Galaxy3D({ onClose }) {
             initial={{ opacity: 0, x: 40 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 40 }}
-            className="absolute top-20 right-4 z-30 w-72 rounded-2xl border border-white/10 backdrop-blur-xl overflow-hidden"
+            className="absolute top-20 right-4 z-30 w-72 rounded-2xl border border-white/10 overflow-hidden"
             style={{ background: 'rgba(15,23,42,0.95)' }}
           >
             <div className="p-5">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-lg flex-shrink-0"
-                  style={{ background: selectedNode.color, boxShadow: `0 0 20px ${selectedNode.color}60` }}>
+                  style={{ background: selectedNode.color }}>
                   {selectedNode.name.charAt(0)}
                 </div>
                 <div className="min-w-0 flex-1">

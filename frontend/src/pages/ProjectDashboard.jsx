@@ -1,255 +1,181 @@
-import { useState, useEffect } from 'react';
-import { Search, Database, Users, Calendar, Award, FileText, BarChart2, SearchX } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Search } from 'lucide-react';
 import ExportWidget from '../components/ExportWidget';
 import api from '../lib/api';
 
+const GUTTER = 'mx-auto w-full max-w-[1360px] px-5 md:px-8 lg:px-12';
+const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function Meta({ label, children }) {
+    if (!children) return null;
+    return (
+        <div className="border-t border-rule py-3">
+            <dt className="kicker mb-1">{label}</dt>
+            <dd className="text-ink">{children}</dd>
+        </div>
+    );
+}
+
 export default function ProjectDashboard() {
     const [projects, setProjects] = useState([]);
+    const [loadingList, setLoadingList] = useState(true);
+    const [listError, setListError] = useState(false);
     const [selectedProject, setSelectedProject] = useState(null);
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [statsError, setStatsError] = useState(false);
     const [filter, setFilter] = useState('');
+    const detailRef = useRef(null);
 
     useEffect(() => {
-        api.get('/projects').then(res => setProjects(res.data)).catch(console.error);
+        api.get('/projects')
+            .then(res => { setProjects(res.data); setLoadingList(false); })
+            .catch(() => { setListError(true); setLoadingList(false); });
     }, []);
 
     const handleProjectClick = async (project) => {
         setSelectedProject(project);
         setStats(null);
+        setStatsError(false);
         setLoading(true);
+        detailRef.current?.focus();
         try {
             const uid = project._unique_id || project.NOM;
             const res = await api.get(`/project/${uid}`);
             setStats(res.data.stats);
-        } catch (e) {
-            console.error(e);
+        } catch {
+            setStatsError(true);
         } finally {
             setLoading(false);
         }
     };
 
-    const filteredProjects = projects.filter(p =>
-        p.NOM.toLowerCase().includes(filter.toLowerCase()) ||
-        (p['MOTS CLÉS'] && p['MOTS CLÉS'].toLowerCase().includes(filter.toLowerCase()))
-    );
+    const filteredProjects = useMemo(() => {
+        const q = norm(filter);
+        return projects.filter(p => !q || norm(p.NOM).includes(q) || norm(p['MOTS CLÉS']).includes(q));
+    }, [projects, filter]);
+
+    const hal = stats?.hal;
+    const p = selectedProject;
 
     return (
-        <div className="flex h-screen bg-slate-900 text-white overflow-hidden font-sans">
-            {/* Sidebar List */}
-            <div className="w-1/3 max-w-sm border-r border-slate-800 flex flex-col glass-effect">
-                <div className="p-6 border-b border-slate-800">
-                    <h2 className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent mb-4">
-                        LISTIC Projects
-                    </h2>
+        <div className={`${GUTTER} pb-20`}>
+            <header className="pt-12 pb-8 md:pt-16">
+                <p className="kicker mb-3">Projets</p>
+                <h1 className="text-[clamp(2rem,3vw,3rem)] leading-[1.08]">Projets de recherche</h1>
+                <p className="mt-3 max-w-[720px] text-ink-2">Projets régionaux, nationaux, internationaux et d’incubation du laboratoire.</p>
+            </header>
+
+            <div className="grid gap-10 lg:grid-cols-12">
+                <section aria-label="Liste des projets" className="lg:col-span-5">
+                    <label htmlFor="projet-q" className="field-label">Rechercher un projet</label>
                     <div className="relative">
-                        <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                        <input
-                            type="text"
-                            placeholder="Search projects..."
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all placeholder-slate-500 text-slate-200"
-                            value={filter}
-                            onChange={e => setFilter(e.target.value)}
-                        />
+                        <Search className="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-muted" aria-hidden="true" />
+                        <input id="projet-q" type="search" className="field !pl-10" placeholder="Nom ou mots-clés"
+                            value={filter} onChange={e => setFilter(e.target.value)} />
                     </div>
-                </div>
+                    <p className="mt-3 mb-2 text-sm text-ink-2" role="status" aria-live="polite">
+                        {loadingList ? 'Chargement…' : `${filteredProjects.length} projet${filteredProjects.length > 1 ? 's' : ''}`}
+                    </p>
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                    {filteredProjects.map(p => (
-                        <div
-                            key={p._unique_id || p.NOM}
-                            onClick={() => handleProjectClick(p)}
-                            className={`p-4 rounded-xl cursor-pointer transition-all duration-200 border ${selectedProject === p
-                                ? 'bg-emerald-500/10 border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.1)]'
-                                : 'bg-slate-800/50 border-slate-700 hover:border-slate-600 hover:bg-slate-800'
-                                }`}
-                        >
-                            <div className="flex justify-between items-start mb-2">
-                                <h3 className={`font-bold ${selectedProject === p ? 'text-emerald-400' : 'text-slate-200'}`}>
-                                    {p.NOM}
-                                </h3>
-                                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-700">
-                                    {p.type || 'Project'}
-                                </span>
-                            </div>
-                            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                                {p['MOTS CLÉS'] || 'No keywords specified'}
-                            </p>
+                    {listError && <p role="alert" className="border border-danger p-4 text-danger">Impossible de charger les projets. Rechargez la page.</p>}
+                    {!loadingList && !listError && filteredProjects.length === 0 && (
+                        <p className="border-t border-rule py-6 text-ink-2">Aucun projet ne correspond à cette recherche.</p>
+                    )}
+
+                    <ul className="border-t border-rule">
+                        {filteredProjects.map(item => {
+                            const active = selectedProject === item;
+                            return (
+                                <li key={item._unique_id || item.NOM} className="rule-row">
+                                    <button
+                                        type="button" onClick={() => handleProjectClick(item)} aria-current={active ? 'true' : undefined}
+                                        className={`block w-full px-2 py-4 text-left ${active ? 'bg-selected' : 'hover:bg-subtle'}`}
+                                    >
+                                        <span className="flex items-start justify-between gap-3">
+                                            <span className="font-semibold text-ink">{item.NOM}</span>
+                                            <span className="meta shrink-0">{item.type || 'Projet'}</span>
+                                        </span>
+                                        <span className="mt-1 block line-clamp-2 text-sm text-ink-2">{item['MOTS CLÉS'] || 'Aucun mot-clé renseigné'}</span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+
+                <article ref={detailRef} tabIndex={-1} aria-label="Détail du projet" className="lg:col-span-7 outline-none">
+                    {!p ? (
+                        <div className="border-t border-rule pt-6">
+                            <h2 className="text-2xl">Sélectionnez un projet</h2>
+                            <p className="mt-2 text-ink-2">Choisissez un projet dans la liste pour afficher ses partenaires, ses financeurs et les publications associées.</p>
                         </div>
-                    ))}
-                </div>
-            </div>
-
-            {/* Main Content */}
-            <div className="flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-slate-800 via-slate-900 to-black">
-                {selectedProject ? (
-                    <div className="p-8 max-w-5xl mx-auto space-y-8">
-                        {/* Header */}
-                        <div className="glass-card-dark p-8 rounded-3xl border border-slate-700/50 relative overflow-hidden">
-                            <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-32 -mt-32"></div>
-
-                            <div className="relative z-10">
-                                <div className="flex justify-between items-start">
-                                    <div className="flex items-center gap-3 mb-2 text-emerald-400 font-mono text-sm">
-                                        <Database className="w-4 h-4" />
-                                        <span>{selectedProject.type || 'Research Project'}</span>
-                                        {selectedProject['PÉRIODE'] && (
-                                            <>
-                                                <span className="text-slate-600">•</span>
-                                                <span className="text-slate-400">{selectedProject['PÉRIODE']}</span>
-                                            </>
-                                        )}
-                                    </div>
+                    ) : (
+                        <div className="space-y-8">
+                            <div>
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <p className="kicker">{p.type || 'Projet de recherche'}{p['PÉRIODE'] ? ` · ${p['PÉRIODE']}` : ''}</p>
                                     <ExportWidget
-                                        data={{ project: selectedProject, stats }}
-                                        jsonFilename={`${selectedProject.NOM}_report`}
-                                        forceDark={true}
+                                        data={{ project: p, stats }}
+                                        jsonFilename={`${p.NOM}_report`}
                                         csvOptions={[
-                                            {
-                                                label: "Detected Publications",
-                                                data: stats?.hal?.recent_publications,
-                                                filename: `${selectedProject.NOM}_publications`,
-                                                description: "List of found papers"
-                                            },
-                                            {
-                                                label: "Contributors",
-                                                data: stats?.hal?.top_authors ? Object.entries(stats.hal.top_authors).map(([name, count]) => ({ name, count })) : [],
-                                                filename: `${selectedProject.NOM}_contributors`,
-                                                description: "Top authors"
-                                            }
+                                            { label: 'Publications détectées', data: hal?.recent_publications, filename: `${p.NOM}_publications`, description: 'Liste des publications trouvées' },
+                                            { label: 'Contributeurs', data: hal?.top_authors ? Object.entries(hal.top_authors).map(([name, count]) => ({ name, count })) : [], filename: `${p.NOM}_contributors`, description: 'Auteurs principaux' },
                                         ]}
                                     />
                                 </div>
-                                <h1 className="text-5xl font-bold text-white tracking-tight mb-4">
-                                    {selectedProject.NOM}
-                                </h1>
-                                <p className="text-lg text-slate-300 leading-relaxed max-w-3xl">
-                                    {selectedProject['MOTS CLÉS']}
-                                </p>
-
-                                <div className="grid grid-cols-2 gap-6 mt-8">
-                                    {selectedProject['PARTENAIRES'] && (
-                                        <div className="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
-                                            <div className="flex items-center gap-2 text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
-                                                <Users className="w-3 h-3" /> Partners
-                                            </div>
-                                            <p className="text-slate-200 text-sm">
-                                                {selectedProject['PARTENAIRES']}
-                                            </p>
-                                        </div>
-                                    )}
-                                    {selectedProject['FINANCEURS'] && (
-                                        <div className="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
-                                            <div className="flex items-center gap-2 text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
-                                                <Award className="w-3 h-3" /> Funding
-                                            </div>
-                                            <p className="text-slate-200 text-sm">
-                                                {selectedProject['FINANCEURS']}
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
+                                <h2 className="mt-2 text-[clamp(1.75rem,2.6vw,2.5rem)] leading-[1.1]">{p.NOM}</h2>
+                                {p['MOTS CLÉS'] && <p className="mt-3 max-w-[65ch] text-lg text-ink-2">{p['MOTS CLÉS']}</p>}
                             </div>
-                        </div>
 
-                        {/* Analysis Section */}
-                        <div className="grid md:grid-cols-3 gap-6">
-                            {/* Key Stats */}
-                            <div className="md:col-span-1 space-y-6">
-                                <div className="glass-card-dark p-6 rounded-2xl border border-slate-800">
-                                    <h3 className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-4 flex items-center gap-2">
-                                        <BarChart2 className="w-4 h-4" /> Impact Analysis
-                                    </h3>
-                                    {loading ? (
-                                        <div className="animate-pulse space-y-3">
-                                            <div className="h-20 bg-slate-800 rounded-lg"></div>
-                                        </div>
-                                    ) : stats && stats.hal && stats.hal.found ? (
-                                        <div className="text-center py-4">
-                                            <div className="text-5xl font-bold text-white mb-1">
-                                                {stats.hal.total_publications}
-                                            </div>
-                                            <div className="text-sm text-emerald-400 font-medium">Found Publications</div>
-                                            <p className="text-xs text-slate-500 mt-2">
-                                                Matches found via HAL Open API based on project acronym.
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        <div className="flex flex-col items-center justify-center py-10 text-center">
-                                            <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-4 border border-red-500/20">
-                                                <SearchX className="w-8 h-8 text-red-400" />
-                                            </div>
-                                            <h4 className="text-red-400 font-bold mb-2">Project Not Found on HAL</h4>
-                                            <p className="text-slate-400 text-sm max-w-xs">
-                                                We couldn't find any public publications or data associated with this acronym on HAL.
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
+                            <dl>
+                                <Meta label="Partenaires">{p['PARTENAIRES']}</Meta>
+                                <Meta label="Financeurs">{p['FINANCEURS']}</Meta>
+                            </dl>
 
-                                {/* Top Contributors */}
-                                {stats && stats.hal && stats.hal.top_authors && (
-                                    <div className="glass-card-dark p-6 rounded-2xl border border-slate-800">
-                                        <h3 className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">
-                                            Top Contributors <span className="text-slate-600 block text-[10px] normal-case mt-0.5">(Based on detected project publications)</span>
-                                        </h3>
-                                        <div className="space-y-3">
-                                            {Object.entries(stats.hal.top_authors).slice(0, 5).map(([name, count], i) => (
-                                                <div key={i} className="flex justify-between items-center text-sm">
-                                                    <span className="text-slate-300 w-full truncate pr-2">{name}</span>
-                                                    <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-400 text-xs font-mono font-bold whitespace-nowrap" title={`${count} Publications associated with this project`}>
-                                                        {count} Pubs
-                                                    </span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
+                            <section aria-labelledby="hal-h">
+                                <h3 id="hal-h" className="text-xl">Publications associées</h3>
+                                <p className="meta mt-1">Source : HAL (API ouverte), correspondance par acronyme du projet. Le résultat peut être incomplet.</p>
+                                {loading && <p className="mt-4 text-ink-2" role="status">Chargement des publications…</p>}
+                                {statsError && <p role="alert" className="mt-4 border border-danger p-4 text-danger">Impossible de récupérer les données HAL pour ce projet.</p>}
+                                {!loading && !statsError && stats && !hal?.found && (
+                                    <p className="mt-4 border-t border-rule pt-4 text-ink-2">Aucune publication publique n’a été trouvée sur HAL pour cet acronyme.</p>
                                 )}
-                            </div>
+                                {hal?.found && (
+                                    <>
+                                        <p className="mt-4 text-ink"><span className="font-serif text-4xl font-semibold tabular">{hal.total_publications}</span> publications trouvées</p>
 
-                            {/* Recent Publications */}
-                            <div className="md:col-span-2 space-y-6">
-                                {stats && stats.hal && stats.hal.recent_publications && (
-                                    <div className="glass-card-dark p-6 rounded-2xl border border-slate-800">
-                                        <h3 className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-6 flex items-center gap-2">
-                                            <FileText className="w-4 h-4" /> Recent Activity
-                                        </h3>
-                                        <div className="space-y-4">
-                                            {stats.hal.recent_publications.map((doc, i) => (
-                                                <div key={i} className="group p-4 rounded-xl bg-slate-900/50 border border-slate-800 hover:border-emerald-500/30 transition-colors">
-                                                    <div className="flex justify-between items-start gap-4">
-                                                        <div>
-                                                            <h4 className="font-semibold text-slate-200 group-hover:text-emerald-400 transition-colors leading-snug">
-                                                                {doc.title_s && doc.title_s[0]}
-                                                            </h4>
-                                                            <p className="text-xs text-slate-500 mt-2 flex items-center gap-2">
-                                                                <Calendar className="w-3 h-3" /> {doc.producedDateY_i}
-                                                                {doc.journalTitle_s && (
-                                                                    <>
-                                                                        <span className="w-1 h-1 rounded-full bg-slate-600"></span>
-                                                                        <span>{doc.journalTitle_s}</span>
-                                                                    </>
-                                                                )}
-                                                            </p>
-                                                        </div>
-                                                        <span className="text-[10px] px-2 py-1 bg-slate-800 rounded text-slate-400 uppercase tracking-wide">
-                                                            HAL
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
+                                        {hal.top_authors && (
+                                            <div className="mt-6">
+                                                <h4 className="font-semibold">Auteurs les plus fréquents</h4>
+                                                <p className="meta">D’après les publications détectées pour ce projet. Cette liste n’est pas un classement.</p>
+                                                <ul className="mt-2 border-t border-rule">
+                                                    {Object.entries(hal.top_authors).slice(0, 5).map(([name, count]) => (
+                                                        <li key={name} className="rule-row flex justify-between gap-3 py-2 text-sm">
+                                                            <span className="truncate">{name}</span>
+                                                            <span className="tabular text-ink-2">{count} publication{count > 1 ? 's' : ''}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )}
+
+                                        {hal.recent_publications?.length > 0 && (
+                                            <ul className="mt-6 border-t border-rule">
+                                                {hal.recent_publications.map((doc, i) => (
+                                                    <li key={i} className="rule-row py-4">
+                                                        <p className="font-semibold text-ink">{doc.title_s && doc.title_s[0]}</p>
+                                                        <p className="meta mt-1">{doc.producedDateY_i}{doc.journalTitle_s ? ` · ${doc.journalTitle_s}` : ''} · HAL</p>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </>
                                 )}
-                            </div>
+                            </section>
                         </div>
-                    </div>
-                ) : (
-                    <div className="h-full flex flex-col items-center justify-center text-slate-500">
-                        <Database className="w-16 h-16 mb-4 opacity-20" />
-                        <p className="text-lg">Select a project to view its intelligence report.</p>
-                    </div>
-                )}
+                    )}
+                </article>
             </div>
         </div>
     );

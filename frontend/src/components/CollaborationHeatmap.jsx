@@ -105,9 +105,9 @@ export default function CollaborationHeatmap() {
       <div className="flex flex-col items-center justify-center py-16 gap-4">
         <div className="relative">
           <div className="w-12 h-12 border-4 border-indigo-500/20 rounded-full" />
-          <div className="absolute inset-0 w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          <div className="absolute inset-0 w-12 h-12 border-4 border-action border-t-transparent rounded-full animate-spin" />
         </div>
-        <p className="text-slate-500 text-sm animate-pulse">Construction de la matrice de collaboration…</p>
+        <p className="text-slate-500 text-sm">Construction de la matrice de collaboration…</p>
       </div>
     );
   }
@@ -162,7 +162,7 @@ export default function CollaborationHeatmap() {
       </div>
 
       {/* Matrix */}
-      <div className="overflow-auto rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-sm p-4">
+      <div className="overflow-auto rounded-2xl border border-white/10 bg-slate-950/60 p-4">
         <div className="relative" style={{ minWidth: labelWidth + totalSize + 10 }}>
           {/* Column headers (rotated) */}
           <div
@@ -241,7 +241,7 @@ export default function CollaborationHeatmap() {
                       height: cellSize,
                       flexShrink: 0,
                       background: isDiag
-                        ? 'rgba(99,102,241,0.15)'
+                        ? 'rgba(31,122,74,0.15)'
                         : isHov || isSel
                         ? 'rgba(129,140,248,0.8)'
                         : heatColor(value, maxVal),
@@ -299,7 +299,7 @@ export default function CollaborationHeatmap() {
       {/* Hover tooltip */}
       {hovered && (
         <div
-          className="fixed z-[200] pointer-events-none px-3 py-2 rounded-xl text-xs font-semibold text-white shadow-2xl border border-white/10 backdrop-blur-xl"
+          className="fixed z-[200] pointer-events-none px-3 py-2 rounded-xl text-xs font-semibold text-white border border-white/10"
           style={{
             left: tooltip.x + 12,
             top: tooltip.y - 40,
@@ -329,7 +329,7 @@ export default function CollaborationHeatmap() {
             exit={{ opacity: 0, y: 10 }}
             className="p-4 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 flex items-center gap-4"
           >
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center flex-shrink-0 text-white font-bold text-lg">
+            <div className="w-10 h-10 rounded-full bg-action text-on-action flex items-center justify-center flex-shrink-0  font-bold text-lg">
               {selected.value}
             </div>
             <div className="flex-1 min-w-0">

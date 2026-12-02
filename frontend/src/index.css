@@ -2,28 +2,134 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Semantic tokens as RGB triplets so Tailwind can apply alpha. Light is the default. */
+:root {
+  --canvas: 244 247 241;
+  --surface: 255 255 255;
+  --subtle: 233 238 231;
+  --selected: 223 233 222;
+  --ink: 23 32 25;
+  --ink-2: 70 81 73;
+  --muted: 101 112 102;
+  --action: 31 90 55;
+  --action-hover: 24 72 44;
+  --on-action: 255 255 255;
+  --rule: 205 215 203;
+  --control: 120 134 122;
+  --focus: 47 122 74;
+  --danger: 160 38 30;
+  --warning: 133 77 14;
+  --c1: 31 107 70; --c2: 14 113 107; --c3: 85 123 67; --c4: 122 111 50; --c5: 58 127 105; --c6: 107 116 100;
+}
+
+html.dark {
+  --canvas: 12 20 15;
+  --surface: 17 28 21;
+  --subtle: 24 36 27;
+  --selected: 34 53 40;
+  --ink: 241 244 239;
+  --ink-2: 195 205 196;
+  --muted: 152 164 155;
+  --action: 116 184 137;
+  --action-hover: 145 201 161;
+  --on-action: 12 20 15;
+  --rule: 45 60 49;
+  --control: 103 131 112;
+  --focus: 157 214 174;
+  --danger: 242 161 155;
+  --warning: 240 196 120;
+  --c1: 114 181 142; --c2: 83 170 162; --c3: 145 173 109; --c4: 192 180 106; --c5: 126 183 166; --c6: 169 178 167;
+  color-scheme: dark;
+}
+
 @layer base {
+  html { background-color: rgb(var(--canvas)); scroll-behavior: smooth; }
   body {
-    @apply antialiased;
-    font-family: 'Inter', sans-serif;
+    @apply antialiased bg-canvas text-ink;
+    font-family: 'Source Sans 3', system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  h1, h2 {
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--focus));
+    outline-offset: 2px;
+  }
+  ::selection { background: rgb(var(--focus) / 0.3); }
+  table, .tabular { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  /* Bordered surface: only for discrete content (chart, form, panel). */
+  .surface-card {
+    @apply bg-surface border border-rule rounded-lg text-ink;
+  }
+  .surface-card-dark {
+    @apply bg-surface border border-rule rounded-lg text-ink;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-5 text-[0.9375rem] font-semibold rounded transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary { @apply btn bg-action text-on-action hover:bg-action-hover; }
+  .btn-secondary { @apply btn border border-control text-ink hover:bg-subtle; }
+  .btn-text { @apply inline-flex items-center gap-1 font-semibold text-action underline underline-offset-4 hover:text-action-hover; }
+
+  .field {
+    @apply w-full min-h-[44px] px-3 bg-surface text-ink border border-control rounded placeholder:text-muted;
+  }
+  .field-label { @apply block mb-1 text-[0.9375rem] font-semibold text-ink; }
+
+  .kicker { @apply text-[0.8125rem] font-semibold uppercase tracking-[0.12em] text-action; }
+  .meta { @apply text-[0.8125rem] text-muted; }
+  .rule-row { @apply border-b border-rule; }
+}
+
+/* Legacy aliases: unmigrated views still use slate/gray/zinc/blue utilities; map them onto tokens. */
+:where(.dark) .bg-white,
+:where(.dark) .bg-gray-50,
+:where(.dark) .bg-slate-50 { background-color: rgb(var(--surface)); }
+
+:where(.dark) .bg-gray-100,
+:where(.dark) .bg-slate-100 { background-color: rgb(var(--subtle)); }
+
+:where(.dark) .hover\:bg-slate-50:hover,
+:where(.dark) .hover\:bg-gray-50:hover { background-color: rgb(var(--subtle)); }
+
+:where(.dark) .hover\:bg-gray-200:hover,
+:where(.dark) .hover\:bg-slate-200:hover { background-color: rgb(var(--selected)); }
+
+:where(.dark) .text-slate-900,
+:where(.dark) .text-gray-900,
+:where(.dark) .text-slate-800,
+:where(.dark) .text-gray-800 { color: rgb(var(--ink)); }
+
+:where(.dark) .text-slate-700,
+:where(.dark) .text-gray-700,
+:where(.dark) .text-slate-600,
+:where(.dark) .text-gray-600 { color: rgb(var(--ink-2)); }
+
+:where(.dark) .text-slate-500,
+:where(.dark) .text-gray-500,
+:where(.dark) .text-slate-400 { color: rgb(var(--muted)); }
+
+:where(.dark) .border-gray-100,
+:where(.dark) .border-gray-200,
+:where(.dark) .border-slate-100,
+:where(.dark) .border-slate-200 { border-color: rgb(var(--rule)); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
-/* Linear-style minimal cards */
-.glass-card {
-  @apply bg-[#0f0f11] border border-white/5 shadow-2xl rounded-2xl text-zinc-100;
-}
-
-.glass-card-dark {
-  @apply bg-[#0f0f11] border border-white/5 shadow-2xl rounded-2xl text-zinc-100;
-}
-
-/* Subtle glowing effects for accents */
-.glow-accent {
-  box-shadow: 0 0 20px rgba(99, 102, 241, 0.15);
-}
-
-.border-hairline {
-  border: 0.5px solid rgba(255, 255, 255, 0.08);
-}
-
+/* React Flow themed with tokens */
+.react-flow { --xy-background-color: rgb(var(--surface)); --xy-edge-stroke-default: rgb(var(--muted)); --xy-edge-stroke-width-default: 1.5; --xy-background-pattern-color-default: rgb(var(--rule)); --xy-controls-button-background-color-default: rgb(var(--surface)); --xy-controls-button-color-default: rgb(var(--ink)); --xy-controls-button-border-color-default: rgb(var(--control)); --xy-minimap-background-color-default: rgb(var(--subtle)); --xy-minimap-mask-background-color-default: rgb(var(--canvas) / 0.7); }

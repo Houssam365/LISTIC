@@ -1,7 +1,7 @@
 import { Handle, Position } from '@xyflow/react';
 
 export default function GroupNode({ data }) {
-    const bg = data.color || '#3b82f6';
+    const bg = data.color || '#2f9e5f';
 
     return (
         <div className="rf-node rf-node-group" style={{ '--node-color': bg }}>

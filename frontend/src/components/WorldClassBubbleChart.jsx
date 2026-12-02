@@ -175,7 +175,7 @@ function ResearcherModal({ star, clusterNode, onClose }) {
       .finally(() => setLoading(false));
   }, [star.id]);
 
-  const col   = clusterNode?.color ?? { fill: '#6366f1', light: '#a5b4fc' };
+  const col   = clusterNode?.color ?? { fill: '#1f7a4a', light: '#86d6a4' };
   const lines = clusterLines(clusterNode?.name ?? '');
   const initials = star.name.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
@@ -200,7 +200,7 @@ function ResearcherModal({ star, clusterNode, onClose }) {
 
       {/* Card */}
       <motion.div
-        className="relative w-[380px] rounded-3xl overflow-hidden shadow-2xl z-10"
+        className="relative w-[380px] rounded-3xl overflow-hidden z-10"
         style={{ background: 'rgba(8,10,24,0.98)', border: `1px solid ${col.fill}35` }}
         initial={{ opacity: 0, scale: 0.85, y: 30 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -222,8 +222,7 @@ function ResearcherModal({ star, clusterNode, onClose }) {
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ delay: 0.08, type: 'spring', stiffness: 280, damping: 22 }}
-            className="relative w-20 h-20 rounded-full mx-auto mb-4 flex items-center justify-center
-              text-2xl font-black text-white shadow-2xl"
+            className="relative w-20 h-20 rounded-full mx-auto mb-4 flex items-center justify-center text-2xl font-black text-white"
             style={{
               background: `radial-gradient(circle at 35% 32%, ${col.light}, ${col.fill})`,
               boxShadow: `0 0 0 4px ${col.fill}30, 0 0 40px ${col.fill}60`,
@@ -260,7 +259,7 @@ function ResearcherModal({ star, clusterNode, onClose }) {
                 className={`flex-1 py-4 text-center ${i < stats.length - 1 ? 'border-r border-white/8' : ''}`}>
                 <Icon className="w-4 h-4 mx-auto mb-1.5" style={{ color }} />
                 <p className="text-2xl font-black text-white leading-none">{val}</p>
-                <p className="text-[10px] text-slate-500 mt-0.5 font-semibold uppercase tracking-wide">{label}</p>
+                <p className="text-[0.8125rem] text-slate-500 mt-0.5 font-semibold uppercase tracking-wide">{label}</p>
               </div>
             ))}
           </motion.div>
@@ -271,8 +270,8 @@ function ResearcherModal({ star, clusterNode, onClose }) {
           <div className="flex border-y border-white/8">
             {[1,2].map(i => (
               <div key={i} className="flex-1 py-5 px-4 flex flex-col items-center gap-2">
-                <div className="w-16 h-6 rounded-lg bg-white/6 animate-pulse" />
-                <div className="w-10 h-3 rounded bg-white/4 animate-pulse" />
+                <div className="w-16 h-6 rounded-lg bg-white/6" />
+                <div className="w-10 h-3 rounded bg-white/4" />
               </div>
             ))}
           </div>
@@ -283,7 +282,7 @@ function ResearcherModal({ star, clusterNode, onClose }) {
           <motion.div
             initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.26 }}
             className="px-6 py-5">
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2.5">
+            <p className="text-[0.8125rem] font-bold text-slate-500 uppercase tracking-widest mb-2.5">
               Thèmes du domaine
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -306,7 +305,7 @@ function ResearcherModal({ star, clusterNode, onClose }) {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.32 }}
             className="px-6 pb-6">
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+            <p className="text-[0.8125rem] font-bold text-slate-500 uppercase tracking-widest mb-2">
               Collègues du cluster ({clusterNode.members.length - 1})
             </p>
             <div className="flex flex-wrap gap-1">
@@ -326,8 +325,7 @@ function ResearcherModal({ star, clusterNode, onClose }) {
 
         {/* Close */}
         <button onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center
-            text-slate-400 hover:text-white transition-all hover:bg-white/10"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white transition-all hover:bg-white/10"
           style={{ border: '1px solid rgba(255,255,255,0.12)' }}>
           <X className="w-4 h-4" />
         </button>
@@ -387,7 +385,7 @@ export default function WorldClassBubbleChart({ clusters, bridges = [] }) {
 
       {/* Title */}
       <div className="text-center mb-4">
-        <p className="text-[10px] font-bold tracking-[0.35em] text-slate-500 uppercase mb-0.5">
+        <p className="text-[0.8125rem] font-bold tracking-[0.35em] text-slate-500 uppercase mb-0.5">
           L'Univers Thématique du Labo
         </p>
         <p className="text-xs text-slate-600">
@@ -398,7 +396,7 @@ export default function WorldClassBubbleChart({ clusters, bridges = [] }) {
 
       {/* Main row */}
       {/* Main row */}
-      <div className="flex rounded-3xl overflow-hidden border border-white/10 shadow-2xl"
+      <div className="flex rounded-3xl overflow-hidden border border-white/10"
         style={{ background: 'rgba(4,6,18,0.98)' }}>
 
         {/* ── SVG canvas ──────────────────────────────────────────── */}
@@ -533,7 +531,7 @@ export default function WorldClassBubbleChart({ clusters, bridges = [] }) {
                       <p className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5">Mots-clés</p>
                       <div className="flex flex-wrap gap-1">
                         {hovNode.keywords.slice(0, 7).map((kw, i) => (
-                          <span key={i} className="text-[11px] px-2 py-0.5 rounded-full font-medium"
+                          <span key={i} className="text-[0.8125rem] px-2 py-0.5 rounded-full font-medium"
                             style={{ backgroundColor: hovNode.color.fill + '28', color: hovNode.color.light,
                               border: `1px solid ${hovNode.color.fill}45` }}>
                             {kw}
@@ -546,7 +544,7 @@ export default function WorldClassBubbleChart({ clusters, bridges = [] }) {
                     <p className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5">Membres</p>
                     <div className="flex flex-wrap gap-1">
                       {hovNode.members.map((m, i) => (
-                        <span key={i} className="text-[11px] px-2 py-0.5 rounded-full text-white/70"
+                        <span key={i} className="text-[0.8125rem] px-2 py-0.5 rounded-full text-white/70"
                           style={{ backgroundColor: hovNode.color.fill + '1a',
                             border: `1px solid ${hovNode.color.fill}30` }}>
                           {m.name}
@@ -560,15 +558,14 @@ export default function WorldClassBubbleChart({ clusters, bridges = [] }) {
           </AnimatePresence>
 
           {/* Badge */}
-          <div className="absolute top-3 right-3 px-3 py-1.5 rounded-xl border border-white/8
-            text-xs font-bold text-slate-400"
+          <div className="absolute top-3 right-3 px-3 py-1.5 rounded-xl border border-white/8 text-xs font-bold text-slate-400"
             style={{ background: 'rgba(4,6,18,0.82)', backdropFilter: 'blur(8px)' }}>
             {clusters.length} domaines · {allResearchers.length} chercheurs
           </div>
 
           {!hovNode && (
             <div className="absolute bottom-3 left-0 right-0 text-center pointer-events-none">
-              <p className="text-[11px] text-slate-600 italic">
+              <p className="text-[0.8125rem] text-slate-600 italic">
                 Survolez une bulle · cliquez ✦ pour voir le profil d'un chercheur
               </p>
             </div>
