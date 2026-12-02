@@ -25,7 +25,7 @@ async function exportToPptx(data) {
   // ── Theme helpers ─────────────────────────────────
   const BG = '0d1b2a';
   const BLUE = '3b82f6';
-  const INDIGO = '6366f1';
+  const INDIGO = '1f7a4a';
   const WHITE = 'FFFFFF';
   const SLATE = '94a3b8';
   const ACCENT = '818cf8';
@@ -479,10 +479,7 @@ export default function ReportModal() {
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.95 }}
         onClick={handleOpen}
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-5 py-3 rounded-2xl
-          bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-sm
-          shadow-[0_0_30px_rgba(99,102,241,0.5)] hover:shadow-[0_0_50px_rgba(99,102,241,0.7)]
-          border border-indigo-400/40 transition-all duration-300"
+        className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-action text-on-action  font-bold text-sm border border-action transition-all duration-300"
       >
         <FileText className="w-4 h-4" />
         Générer le Rapport
@@ -495,7 +492,7 @@ export default function ReportModal() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4"
             onClick={e => e.target === e.currentTarget && setOpen(false)}
           >
             <motion.div
@@ -503,12 +500,10 @@ export default function ReportModal() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.93, y: 30 }}
               transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-              className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden
-                bg-white dark:bg-slate-900 shadow-2xl border border-white/10"
+              className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-white/10"
             >
               {/* Modal header */}
-              <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-700
-                bg-gradient-to-r from-blue-700 to-indigo-700 flex-shrink-0">
+              <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-700 bg-action text-on-action flex-shrink-0">
                 <div className="flex items-center gap-3">
                   <FileText className="w-5 h-5 text-white" />
                   <div>
@@ -520,8 +515,7 @@ export default function ReportModal() {
                   <button
                     onClick={() => exportToPptx(data)}
                     disabled={loading || !data}
-                    className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 text-white
-                      rounded-xl text-sm font-semibold transition disabled:opacity-50 border border-white/20"
+                    className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50 border border-white/20"
                     title="Export PowerPoint 5 slides"
                   >
                     <Download className="w-4 h-4" /> Export .pptx
@@ -529,8 +523,7 @@ export default function ReportModal() {
                   <button
                     onClick={handlePrint}
                     disabled={loading || !data}
-                    className="flex items-center gap-2 px-4 py-2 bg-white/20 hover:bg-white/30 text-white
-                      rounded-xl text-sm font-semibold transition disabled:opacity-50"
+                    className="flex items-center gap-2 px-4 py-2 bg-white/20 hover:bg-white/30 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50"
                   >
                     <Printer className="w-4 h-4" /> Imprimer / PDF
                   </button>
@@ -547,7 +540,7 @@ export default function ReportModal() {
               <div className="overflow-y-auto flex-1 p-8 bg-white">
                 {loading && (
                   <div className="flex items-center justify-center py-20">
-                    <div className="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
+                    <div className="w-10 h-10 border-4 border-rule border-t-action rounded-full animate-spin" />
                   </div>
                 )}
                 {data && !loading && <ReportContent data={data} contentRef={contentRef} />}
@@ -559,3 +552,4 @@ export default function ReportModal() {
     </>
   );
 }
+

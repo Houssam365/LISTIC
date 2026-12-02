@@ -10,9 +10,11 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import IntelligenceSummary from '../components/IntelligenceSummary';
-import WorldClassBubbleChart from '../components/WorldClassBubbleChart';
+import DomainUniverse from '../components/DomainUniverse';
 import TimeMachineSlider from '../components/TimeMachineSlider';
 import ReportModal from '../components/ReportModal';
+import ResearcherCard from '../components/ResearcherCard';
+import ResearcherDecks from '../components/ResearcherDecks';
 
 // ─── Tab definitions ───────────────────────────────────────────────────────
 const TABS = [
@@ -27,9 +29,9 @@ const TABS = [
 // ─── Shared helpers ────────────────────────────────────────────────────────
 function Spinner({ label }) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 space-y-4">
-      <div className="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
-      {label && <p className="text-slate-500 dark:text-slate-600 dark:text-slate-400 text-sm animate-pulse">{label}</p>}
+    <div role="status" className="flex flex-col items-center justify-center py-20 space-y-4">
+      <div className="w-10 h-10 border-4 border-rule border-t-action rounded-full animate-spin" aria-hidden="true" />
+      {label && <p className="text-ink-2 text-sm">{label}</p>}
     </div>
   );
 }
@@ -41,19 +43,17 @@ function StatBox({ label, value, color = 'slate', sub }) {
     red:    'border-l-red-500    bg-red-500/5     text-red-400     border-red-500/30',
     amber:  'border-l-amber-500  bg-amber-500/5   text-amber-400   border-amber-500/30',
     violet: 'border-l-violet-500 bg-violet-500/5  text-violet-400  border-violet-500/30',
-    slate:  'border-l-slate-400  bg-white dark:bg-white/5 shadow-sm dark:shadow-none       text-slate-700 dark:text-slate-300   border-slate-200 dark:border-white/10',
+    slate:  'border-l-slate-400  bg-white dark:bg-white/5         text-slate-700 dark:text-slate-300   border-slate-200 dark:border-white/10',
     indigo: 'border-l-indigo-500 bg-indigo-500/5  text-indigo-400  border-indigo-500/30',
   };
   return (
-    <motion.div
-      whileHover={{ scale: 1.02, y: -2 }}
-      className={`p-4 rounded-xl border-l-4 border backdrop-blur-sm ${palette[color] || palette.slate}
-        transition-all duration-200 cursor-default`}
+    <div
+      className={`p-4 rounded-lg border-l-4 border  ${palette[color] || palette.slate}`}
     >
       <p className="text-xs text-slate-600 dark:text-slate-400 uppercase tracking-wider font-semibold">{label}</p>
       <p className="text-3xl font-bold text-slate-900 dark:text-white mt-1">{value ?? '--'}</p>
       {sub && <p className="text-xs text-slate-500 mt-0.5">{sub}</p>}
-    </motion.div>
+    </div>
   );
 }
 
@@ -75,18 +75,15 @@ function MatchmakingPanel({ researcherId }) {
     <div className="mt-4">
       <button
         onClick={() => setExpanded(e => !e)}
-        className="w-full flex items-center justify-between px-4 py-3 rounded-xl
-          bg-gradient-to-r from-violet-500/15 to-purple-500/15
-          border border-violet-500/30 hover:border-violet-400/50 transition-all duration-200 group"
+        className="btn-secondary w-full justify-between"
+        aria-expanded={expanded}
       >
         <div className="flex items-center gap-2">
-          <Zap className="w-4 h-4 text-violet-400 group-hover:text-violet-300 transition" />
-          <span className="text-sm font-bold text-violet-300">Hidden Synergies</span>
-          <span className="text-xs text-violet-500">Matchmaking IA</span>
+          <Zap className="w-4 h-4 text-action" aria-hidden="true" />
+          <span className="text-sm font-semibold">Synergies possibles</span>
+          <span className="text-xs text-muted">Suggestions à vérifier</span>
         </div>
-        <motion.div animate={{ rotate: expanded ? 90 : 0 }} transition={{ duration: 0.2 }}>
-          <ChevronRight className="w-4 h-4 text-violet-400" />
-        </motion.div>
+        <ChevronRight className={`w-4 h-4 transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true" />
       </button>
 
       <AnimatePresence>
@@ -115,8 +112,7 @@ function MatchmakingPanel({ researcherId }) {
                   initial={{ x: -10, opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}
                   transition={{ delay: i * 0.07 }}
-                  className="p-3 rounded-xl bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-violet-500/20 hover:border-violet-400/40
-                    transition-all duration-200 group/match"
+                  className="p-3 rounded-xl bg-white dark:bg-white/5 border border-violet-500/20 hover:border-violet-400/40 transition-all duration-200 group/match"
                 >
                   <div className="flex items-center justify-between mb-1.5">
                     <p className="text-sm font-semibold text-slate-900 dark:text-white group-hover/match:text-violet-200 transition">
@@ -124,11 +120,9 @@ function MatchmakingPanel({ researcherId }) {
                     </p>
                     <div className="flex items-center gap-1.5">
                       <div className="h-1.5 w-16 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${Math.min(s.score * 5, 100)}%` }}
-                          transition={{ duration: 0.8, delay: i * 0.07 + 0.2 }}
-                          className="h-full rounded-full bg-gradient-to-r from-violet-500 to-purple-400"
+                        <div
+                          className="h-full rounded-full bg-action"
+                          style={{ width: `${Math.min(s.score * 5, 100)}%` }}
                         />
                       </div>
                       <span className="text-xs font-bold text-violet-400">{s.score}%</span>
@@ -173,6 +167,7 @@ function ResearcherCards({ activeYear }) {
   const [panelLoading, setPanelLoading] = useState(false);
   const [query, setQuery] = useState('');
   const [catFilter, setCatFilter] = useState('all');
+  const [cardView, setCardView] = useState('decks');
 
   useEffect(() => {
     api.get('/api/researchers/cards').then(r => {
@@ -207,132 +202,78 @@ function ResearcherCards({ activeYear }) {
 
   if (loading) return <Spinner label="Chargement des fiches chercheurs..." />;
 
-  const CATEGORY_COLORS = {
-    enseignants_chercheurs: 'from-blue-500 to-indigo-600',
-    doctorants: 'from-violet-500 to-purple-600',
-    emerites: 'from-amber-500 to-orange-600',
-    chercheurs_associes: 'from-emerald-500 to-teal-600',
-    collaborateurs_benevoles: 'from-pink-500 to-rose-600',
-    administratifs_techniques: 'from-slate-500 to-slate-600',
-  };
-
   return (
     <div className="flex h-full overflow-hidden gap-4">
-      <div className="flex-1 overflow-y-auto min-w-0">
+      <div className="flex-1 overflow-y-auto min-w-0 p-1">
         {/* Search + filter bar */}
         <div className="flex flex-wrap gap-3 mb-4 items-center">
           <div className="relative flex-1 min-w-[180px]">
-            <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-600 dark:text-slate-400" />
+            <Search className="absolute left-3 top-3.5 w-4 h-4 text-muted" aria-hidden="true" />
             <input value={query} onChange={e => setQuery(e.target.value)}
-              placeholder="Rechercher un chercheur..."
-              className="w-full pl-9 pr-4 py-2 bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none
-                focus:ring-2 ring-blue-500/50 text-slate-900 dark:text-white placeholder-slate-500
-                backdrop-blur-sm transition-all duration-200 focus:bg-slate-50 dark:bg-white/8" />
+              aria-label="Rechercher un chercheur"
+              placeholder="Rechercher un chercheur"
+              className="field !pl-9" />
           </div>
-          <select value={catFilter} onChange={e => setCatFilter(e.target.value)}
-            className="px-3 py-2 bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/10 rounded-xl text-sm text-slate-700 dark:text-slate-300
-              outline-none focus:ring-2 ring-blue-500/50 backdrop-blur-sm">
+          <select value={catFilter} onChange={e => setCatFilter(e.target.value)} aria-label="Catégorie"
+            className="field !w-auto">
             {categories.map(c => (
-              <option key={c} value={c} className="bg-slate-800">
+              <option key={c} value={c}>
                 {c === 'all' ? 'Toutes catégories' : c.replace(/_/g, ' ')}
               </option>
             ))}
           </select>
           <span className="text-sm text-slate-500">{filtered.length} chercheur{filtered.length !== 1 ? 's' : ''}</span>
-        </div>
-
-        <div className={`grid gap-3 ${selected ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
-          <AnimatePresence mode="popLayout">
-            {filtered.map((r, idx) => (
-              <motion.button
-                key={r._unique_id}
-                layout
-                initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.25, delay: idx * 0.02 }}
-                whileHover={{ scale: 1.02, y: -3 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => openResearcher(r)}
-                className={`text-left p-5 rounded-2xl border backdrop-blur-sm transition-all duration-200 relative overflow-hidden group
-                  ${selected?._unique_id === r._unique_id
-                    ? 'border-blue-500/60 bg-blue-500/10 shadow-[0_0_20px_rgba(59,130,246,0.2)]'
-                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none hover:bg-slate-50 dark:bg-white/8 hover:border-slate-300 dark:border-white/20 hover:shadow-[0_4px_20px_rgba(0,0,0,0.3)]'}`}
-              >
-                {/* Shimmer */}
-                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500
-                  bg-gradient-to-r from-transparent via-white/3 to-transparent
-                  -translate-x-full group-hover:translate-x-full transform transition-transform duration-700 ease-in-out" />
-
-                <div className="flex items-center gap-3 mb-3">
-                  <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${CATEGORY_COLORS[r.category] || 'from-slate-500 to-slate-700'}
-                    flex items-center justify-center text-slate-900 dark:text-white font-bold text-lg flex-shrink-0 shadow-lg`}>
-                    {r.name.charAt(0)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 dark:text-white truncate">{r.name}</p>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 capitalize">{r.category?.replace(/_/g, ' ')}</p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2 text-sm">
-                  <span className="flex items-center gap-1 px-2 py-1 bg-blue-500/15 text-blue-400 rounded-lg text-xs font-semibold border border-blue-500/20">
-                    <BookOpen className="w-3 h-3" /> {r.pub_count} Pubs
-                  </span>
-                  {r.project_count > 0 && (
-                  <span className="flex items-center gap-1 px-2 py-1 bg-emerald-500/15 text-emerald-400 rounded-lg text-xs font-semibold border border-emerald-500/20">
-                    <FolderOpen className="w-3 h-3" /> {r.project_count} Projects
-                  </span>
-                  )}
-                  {r.phd_count > 0 && (
-                    <span className="flex items-center gap-1 px-2 py-1 bg-violet-500/15 text-violet-400 rounded-lg text-xs font-semibold border border-violet-500/20">
-                      <GraduationCap className="w-3 h-3" /> {r.phd_count} PhD
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center justify-between mt-3">
-                  <Link to={`/researcher/${r._unique_id}`} onClick={e => e.stopPropagation()}
-                    className="text-xs text-blue-400 hover:text-blue-300 hover:underline transition-colors">
-                    Profil complet →
-                  </Link>
-                  <ChevronRight className="w-4 h-4 text-slate-500" />
-                </div>
-              </motion.button>
+          <div role="group" aria-label="Affichage" className="flex">
+            {[['decks', 'Groupes'], ['grid', 'Grille']].map(([v, l]) => (
+              <button key={v} onClick={() => setCardView(v)} aria-pressed={cardView === v}
+                className={`btn border border-control first:rounded-r-none last:rounded-l-none last:border-l-0 ${cardView === v ? 'bg-selected font-semibold text-ink' : 'text-ink-2 hover:bg-subtle'}`}>{l}</button>
             ))}
-          </AnimatePresence>
+          </div>
         </div>
+
+        {cardView === 'decks' ? (
+          <ResearcherDecks researchers={filtered} selectedId={selected?._unique_id} onOpen={openResearcher} />
+        ) : (
+        <div className={`grid gap-4 ${selected ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
+          {filtered.map((r) => (
+            <ResearcherCard
+              key={r._unique_id}
+              r={r}
+              selected={selected?._unique_id === r._unique_id}
+              profileHref={`/researcher/${r._unique_id}`}
+              onSelect={() => openResearcher(r)}
+            />
+          ))}
+        </div>
+        )}
       </div>
 
       {/* Side panel */}
-      <AnimatePresence>
+      <>
         {selected && (
-          <motion.div
-            initial={{ opacity: 0, x: 30, width: 0 }}
-            animate={{ opacity: 1, x: 0, width: 'auto' }}
-            exit={{ opacity: 0, x: 30, width: 0 }}
-            transition={{ duration: 0.3 }}
-            className="w-80 xl:w-96 flex-shrink-0 overflow-y-auto border-l border-slate-200 dark:border-white/10 rounded-2xl p-5
-              backdrop-blur-xl bg-white dark:bg-white/5 shadow-sm dark:shadow-none"
+          <aside
+            aria-label={`Détail : ${selected.name}`}
+            className="w-80 xl:w-96 flex-shrink-0 overflow-y-auto border border-rule rounded-lg p-5 bg-surface"
           >
             <div className="flex items-center gap-3 mb-5">
-              <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${CATEGORY_COLORS[selected.category] || 'from-slate-500 to-slate-700'}
-                flex items-center justify-center text-slate-900 dark:text-white font-bold text-xl shadow-lg`}>
+              <div aria-hidden="true" className="w-12 h-12 rounded-full bg-subtle flex items-center justify-center text-ink-2 font-semibold text-xl">
                 {selected.name.charAt(0)}
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="font-bold text-slate-900 dark:text-white truncate">{selected.name}</h2>
                 <p className="text-xs text-slate-600 dark:text-slate-400 capitalize">{selected.category?.replace(/_/g, ' ')}</p>
               </div>
-              <button onClick={() => setSelected(null)}
-                className="text-slate-500 hover:text-slate-900 dark:text-white w-7 h-7 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:bg-white/10 transition text-lg">
+              <button onClick={() => setSelected(null)} aria-label="Fermer le détail"
+                className="btn-secondary !min-w-[44px] !px-0 text-lg">
                 ×
               </button>
             </div>
 
             <div className="grid grid-cols-3 gap-2 mb-5">
               {[
-                { val: selected.pub_count, label: 'Pubs', color: 'text-blue-400 bg-blue-500/10 border-blue-500/20' },
-                ...(selected.project_count > 0 ? [{ val: selected.project_count, label: 'Projects', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' }] : []),
-                { val: selected.phd_count, label: 'PhD', color: 'text-violet-400 bg-violet-500/10 border-violet-500/20' },
+                { val: selected.pub_count, label: 'Publications', color: 'border-rule' },
+                ...(selected.project_count > 0 ? [{ val: selected.project_count, label: 'Projets', color: 'border-rule' }] : []),
+                { val: selected.phd_count, label: 'Thèses', color: 'border-rule' },
               ].map(({ val, label, color }) => (
                 <div key={label} className={`text-center p-3 rounded-xl border ${color}`}>
                   <p className="text-2xl font-bold">{val}</p>
@@ -351,24 +292,20 @@ function ResearcherCards({ activeYear }) {
                 </h3>
                 <div className="space-y-2">
                   {[...phds.active, ...phds.defended].map((d, i) => (
-                    <motion.div
+                    <div
                       key={i}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.05 }}
-                      className={`p-2.5 rounded-xl text-xs border ${d.status === 'defended'
-                        ? 'bg-white/3 border-slate-200 dark:border-white/8'
-                        : 'bg-violet-500/8 border-violet-500/20'}`}
+                      className={`p-2.5 rounded-lg text-sm border ${d.status === 'defended'
+                        ? 'border-rule'
+                        : 'border-control bg-subtle'}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-medium text-slate-900 dark:text-white truncate">{d.name}</p>
-                        <span className={`px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0 ${d.status === 'defended'
-                          ? 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400' : 'bg-violet-500/20 text-violet-300'}`}>
+                        <span className="px-1.5 py-0.5 rounded border border-control font-semibold flex-shrink-0 text-ink-2">
                           {d.status === 'defended' ? 'Soutenu' : 'Actif'}
                         </span>
                       </div>
                       {d.Sujet && <p className="text-slate-500 mt-1 line-clamp-2">{d.Sujet}</p>}
-                    </motion.div>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -381,18 +318,15 @@ function ResearcherCards({ activeYear }) {
                   <BookOpen className="w-4 h-4 text-blue-400" /> Publications récentes
                 </h3>
                 {pubs.publications.slice(0, 6).map((p, i) => (
-                  <motion.div
+                  <div
                     key={i}
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.04 }}
-                    className="p-2.5 rounded-xl bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/8 mb-2 text-xs hover:bg-slate-50 dark:bg-white/8 transition"
+                    className="p-2.5 rounded-lg border border-rule mb-2 text-sm"
                   >
                     <p className="font-medium text-slate-900 dark:text-white line-clamp-2">
                       {Array.isArray(p.title_s) ? p.title_s[0] : p.title_s}
                     </p>
                     <p className="text-slate-500 mt-0.5">{p.producedDateY_i} · {p.docType_s}</p>
-                  </motion.div>
+                  </div>
                 ))}
                 {pubs.total > 6 && (
                   <p className="text-xs text-slate-500 text-center mt-1">+ {pubs.total - 6} autres</p>
@@ -404,15 +338,12 @@ function ResearcherCards({ activeYear }) {
             <MatchmakingPanel researcherId={selected._unique_id} />
 
             <Link to={`/researcher/${selected._unique_id}`}
-              className="mt-4 flex items-center justify-center gap-2 w-full py-2.5
-                bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500
-                text-slate-900 dark:text-white rounded-xl text-sm font-semibold transition-all duration-200
-                shadow-[0_0_20px_rgba(99,102,241,0.3)] hover:shadow-[0_0_30px_rgba(99,102,241,0.5)]">
-              Profil Complet <ChevronRight className="w-4 h-4" />
+              className="btn-primary mt-4 w-full">
+              Profil complet <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </Link>
-          </motion.div>
+          </aside>
         )}
-      </AnimatePresence>
+      </>
     </div>
   );
 }
@@ -450,16 +381,16 @@ function Collaborations() {
 
   return (
     <div className="space-y-6 p-1">
-      <div className="p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm flex flex-wrap gap-4 items-end">
+      <div className="p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 flex flex-wrap gap-4 items-end">
         <div>
           <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider block mb-1">De</label>
           <input type="number" value={startYear} onChange={e => setStartYear(+e.target.value)}
-            className="w-24 px-3 py-2 bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/10 rounded-lg text-sm text-slate-900 dark:text-white outline-none focus:ring-2 ring-blue-500/50" />
+            className="w-24 px-3 py-2 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm text-slate-900 dark:text-white outline-none focus:ring-2 ring-blue-500/50" />
         </div>
         <div>
           <label className="text-xs text-slate-500 font-semibold uppercase tracking-wider block mb-1">À</label>
           <input type="number" value={endYear} onChange={e => setEndYear(+e.target.value)}
-            className="w-24 px-3 py-2 bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/10 rounded-lg text-sm text-slate-900 dark:text-white outline-none focus:ring-2 ring-blue-500/50" />
+            className="w-24 px-3 py-2 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-sm text-slate-900 dark:text-white outline-none focus:ring-2 ring-blue-500/50" />
         </div>
 
         <div className="flex-1 min-w-[250px]">
@@ -470,7 +401,7 @@ function Collaborations() {
             <button onClick={() => setSelected(allResearchers.map(r => r.name))}
               className="px-3 py-2 text-xs bg-blue-500/15 text-blue-400 rounded-lg font-semibold hover:bg-blue-500/25 transition border border-blue-500/20">Tous</button>
             <button onClick={() => setSelected([])}
-              className="px-3 py-2 text-xs bg-white dark:bg-white/5 shadow-sm dark:shadow-none text-slate-600 dark:text-slate-400 rounded-lg font-semibold hover:bg-slate-100 dark:bg-white/10 transition border border-slate-200 dark:border-white/10">Aucun</button>
+              className="px-3 py-2 text-xs bg-white dark:bg-white/5 text-slate-600 dark:text-slate-400 rounded-lg font-semibold hover:bg-slate-100 dark:bg-white/10 transition border border-slate-200 dark:border-white/10">Aucun</button>
             <button onClick={() => setSelected(allResearchers.filter(r => r.category === 'enseignants_chercheurs').map(r => r.name))}
               className="px-3 py-2 text-xs bg-indigo-500/15 text-indigo-400 rounded-lg font-semibold hover:bg-indigo-500/25 transition border border-indigo-500/20">Permanents</button>
           </div>
@@ -479,10 +410,7 @@ function Collaborations() {
         <motion.button
           whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
           onClick={run} disabled={loading || !selected.length}
-          className="flex items-center gap-2 px-6 py-2.5
-            bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500
-            text-slate-900 dark:text-white rounded-xl font-semibold text-sm transition-all disabled:opacity-50
-            shadow-[0_0_20px_rgba(99,102,241,0.3)]">
+          className="flex items-center gap-2 px-6 py-2.5 bg-action text-on-action  rounded-xl font-semibold text-sm transition-all disabled:opacity-50">
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Analyser
         </motion.button>
       </div>
@@ -499,7 +427,7 @@ function Collaborations() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm">
+            <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
               <h3 className="font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                 <Network className="w-4 h-4 text-blue-400" /> Top Paires Collaboratrices
               </h3>
@@ -523,7 +451,7 @@ function Collaborations() {
               }
             </div>
 
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm">
+            <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
               <h3 className="font-bold text-slate-900 dark:text-white mb-4">Top Triplets Collaborateurs</h3>
               {data.collaborations.triples.length === 0
                 ? <p className="text-slate-500 text-sm italic">Aucun triplet trouvé.</p>
@@ -536,7 +464,7 @@ function Collaborations() {
               }
             </div>
 
-            <div className="p-5 rounded-2xl border border-red-500/20 bg-red-500/5 backdrop-blur-sm">
+            <div className="p-5 rounded-2xl border border-red-500/20 bg-red-500/5">
               <h3 className="font-bold text-red-400 mb-3 flex items-center gap-2">
                 <Shield className="w-4 h-4" /> Sans Lien de Collaboration
               </h3>
@@ -559,7 +487,7 @@ function Collaborations() {
           </div>
 
           {data.collaborations.cosupervision_pairs?.length > 0 && (
-            <div className="p-5 rounded-2xl border border-violet-500/20 bg-violet-500/5 backdrop-blur-sm">
+            <div className="p-5 rounded-2xl border border-violet-500/20 bg-violet-500/5">
               <h3 className="font-bold text-violet-400 mb-4 flex items-center gap-2">
                 <GraduationCap className="w-4 h-4" /> Co-encadrements ({data.collaborations.cosupervision_pairs.length})
               </h3>
@@ -570,7 +498,7 @@ function Collaborations() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.04 }}
-                    className="p-3 rounded-xl bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-violet-500/20 text-sm hover:bg-slate-50 dark:bg-white/8 transition"
+                    className="p-3 rounded-xl bg-white dark:bg-white/5 border border-violet-500/20 text-sm hover:bg-slate-50 dark:bg-white/8 transition"
                   >
                     <p className="font-semibold text-violet-300 mb-1 flex items-center gap-1 text-xs">
                       <Users className="w-3.5 h-3.5 flex-shrink-0" />
@@ -592,13 +520,13 @@ function Collaborations() {
           )}
 
           {Object.keys(data.stats.types_distribution || {}).length > 0 && (
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm">
+            <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
               <h3 className="font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-emerald-400" /> Types de publications
               </h3>
               <div className="flex flex-wrap gap-3">
                 {Object.entries(data.stats.types_distribution).sort((a, b) => b[1] - a[1]).map(([type, count]) => (
-                  <div key={type} className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-white/5 shadow-sm dark:shadow-none rounded-xl border border-slate-200 dark:border-white/8">
+                  <div key={type} className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/8">
                     <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{type}</span>
                     <span className="text-xs px-2 py-0.5 bg-blue-500/20 text-blue-400 rounded-full font-bold border border-blue-500/20">{count}</span>
                   </div>
@@ -636,8 +564,8 @@ function Inconsistencies() {
   const severityStyle = (sev) => ({
     high:   { card: 'border-red-500/30 bg-red-500/5', icon: 'bg-red-500/15 text-red-400', badge: 'bg-red-500/15 text-red-400 border-red-500/20' },
     medium: { card: 'border-amber-500/30 bg-amber-500/5', icon: 'bg-amber-500/15 text-amber-400', badge: 'bg-amber-500/15 text-amber-400 border-amber-500/20' },
-    low:    { card: 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none', icon: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400', badge: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10' },
-  }[sev] || { card: 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none', icon: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400', badge: 'bg-slate-100 dark:bg-white/10 text-slate-500' });
+    low:    { card: 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5  ', icon: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400', badge: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10' },
+  }[sev] || { card: 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5  ', icon: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400', badge: 'bg-slate-100 dark:bg-white/10 text-slate-500' });
 
   const allTypes = [...new Set((data?.issues || []).map(i => i.type))];
   const displayed = (data?.issues || []).filter(i =>
@@ -658,17 +586,17 @@ function Inconsistencies() {
         <div className="flex rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden text-xs font-semibold">
           {['all', 'high', 'medium', 'low'].map(s => (
             <button key={s} onClick={() => setFilter(s)}
-              className={`px-3 py-2 transition capitalize ${filter === s ? 'bg-blue-600 text-slate-900 dark:text-white' : 'bg-white dark:bg-white/5 shadow-sm dark:shadow-none text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:bg-white/10'}`}>
+              className={`px-3 py-2 transition capitalize ${filter === s ? 'bg-blue-600 text-slate-900 dark:text-white' : 'bg-white dark:bg-white/5   text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:bg-white/10'}`}>
               {s === 'all' ? 'Tous' : s}
             </button>
           ))}
         </div>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}
-          className="px-3 py-2 bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/10 rounded-xl text-xs text-slate-700 dark:text-slate-300 outline-none">
+          className="px-3 py-2 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs text-slate-700 dark:text-slate-300 outline-none">
           <option value="all" className="bg-slate-800">Tous types</option>
           {allTypes.map(t => <option key={t} value={t} className="bg-slate-800">{t.replace(/_/g, ' ')}</option>)}
         </select>
-        <button onClick={load} className="flex items-center gap-1.5 px-3 py-2 text-xs bg-white dark:bg-white/5 shadow-sm dark:shadow-none text-slate-600 dark:text-slate-400 rounded-xl hover:bg-slate-100 dark:bg-white/10 transition font-semibold border border-slate-200 dark:border-white/10">
+        <button onClick={load} className="flex items-center gap-1.5 px-3 py-2 text-xs bg-white dark:bg-white/5 text-slate-600 dark:text-slate-400 rounded-xl hover:bg-slate-100 dark:bg-white/10 transition font-semibold border border-slate-200 dark:border-white/10">
           <RefreshCw className="w-3 h-3" /> Rafraîchir
         </button>
         <span className="text-xs text-slate-500">{displayed.length} issue{displayed.length !== 1 ? 's' : ''}</span>
@@ -686,7 +614,7 @@ function Inconsistencies() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -5 }}
                 transition={{ delay: i * 0.02 }}
-                className={`p-4 rounded-2xl border backdrop-blur-sm flex items-start gap-4 ${s.card}`}
+                className={`p-4 rounded-2xl border  flex items-start gap-4 ${s.card}`}
               >
                 <div className={`mt-0.5 p-1.5 rounded-lg flex-shrink-0 ${s.icon}`}>
                   <AlertTriangle className="w-4 h-4" />
@@ -697,7 +625,7 @@ function Inconsistencies() {
                     <span className={`text-xs px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border ${s.badge}`}>
                       {issue.severity}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400">
                       {issue.type?.replace(/_/g, ' ')}
                     </span>
                   </div>
@@ -707,7 +635,7 @@ function Inconsistencies() {
                   )}
                   <div className="flex gap-2 mt-2 flex-wrap">
                     {(issue.sources || []).map((src, j) => (
-                      <span key={j} className="text-xs px-2 py-0.5 bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/8 text-slate-600 dark:text-slate-400 rounded-lg">{src}</span>
+                      <span key={j} className="text-xs px-2 py-0.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/8 text-slate-600 dark:text-slate-400 rounded-lg">{src}</span>
                     ))}
                   </div>
                 </div>
@@ -748,6 +676,8 @@ function Clustering() {
   const [allResearchers, setAllResearchers] = useState([]);
   const [checkedIds, setCheckedIds] = useState(new Set());
   const [searchR, setSearchR] = useState('');
+  const [years, setYears] = useState({ start: '', end: '' });
+  const [yearBounds, setYearBounds] = useState(null);
   const debounceRef = useRef(null);
 
   useEffect(() => {
@@ -757,14 +687,19 @@ function Clustering() {
     });
   }, []);
 
-  const fetchClusters = useCallback(async (ids, gran) => {
+  const fetchClusters = useCallback(async (ids, gran, yrs) => {
     if (!ids.size) return;
     setLoading(true);
     setError(null);
     try {
       // cluster-bridges includes clusters + Jaccard similarity matrix for Venn rendering
-      const res = await api.post('/api/analytics/cluster-bridges', { granularity: gran, researcher_ids: [...ids] });
+      const body = { granularity: gran, researcher_ids: [...ids] };
+      if (yrs.start) body.start_year = +yrs.start;
+      if (yrs.end) body.end_year = +yrs.end;
+      const res = await api.post('/api/analytics/cluster-bridges', body);
       setData(res.data);
+      // Bounds describe the whole corpus (not the filtered one): keep the first ones.
+      setYearBounds(prev => prev ?? res.data?.meta?.year_bounds ?? null);
     } catch (e) {
       setError(e?.response?.data?.detail || e?.message || 'Erreur de clustering');
     } finally {
@@ -775,9 +710,22 @@ function Clustering() {
   useEffect(() => {
     if (!checkedIds.size) return;
     clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => fetchClusters(checkedIds, granularity), 400);
+    debounceRef.current = setTimeout(() => fetchClusters(checkedIds, granularity, years), 400);
     return () => clearTimeout(debounceRef.current);
-  }, [granularity, checkedIds, fetchClusters]);
+  }, [granularity, checkedIds, years, fetchClusters]);
+
+  // A few HAL records carry impossible years (for example 1917): keep the selectable range realistic.
+  const yearOptions = [];
+  if (yearBounds) {
+    const lo = Math.max(yearBounds[0], 1990);
+    const hi = Math.min(yearBounds[1], new Date().getFullYear());
+    for (let y = hi; y >= lo; y -= 1) yearOptions.push(y);
+  }
+  const setYear = (key, value) => setYears(prev => {
+    const next = { ...prev, [key]: value };
+    if (next.start && next.end && +next.start > +next.end) next[key === 'start' ? 'end' : 'start'] = value;
+    return next;
+  });
 
   const toggleAll = () => {
     setCheckedIds(prev => prev.size === allResearchers.length ? new Set() : new Set(allResearchers.map(r => r._unique_id)));
@@ -788,21 +736,15 @@ function Clustering() {
 
   const filteredR = allResearchers.filter(r => !searchR || r.name.toLowerCase().includes(searchR.toLowerCase()));
 
-  const CLUSTER_COLORS = [
-    'from-blue-500 to-indigo-600', 'from-emerald-500 to-teal-600',
-    'from-purple-500 to-violet-600', 'from-orange-500 to-red-600',
-    'from-pink-500 to-rose-600', 'from-cyan-500 to-blue-600',
-  ];
-
   return (
     <div className="flex gap-5">
       {/* Left: researcher checklist */}
-      <div className="w-60 flex-shrink-0 bg-white dark:bg-white/5 shadow-sm dark:shadow-none rounded-2xl border border-slate-200 dark:border-white/10 backdrop-blur-sm flex flex-col">
+      <div className="w-60 flex-shrink-0 bg-white dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-col">
         <div className="p-3 border-b border-slate-200 dark:border-white/10">
           <div className="relative mb-2">
             <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
             <input value={searchR} onChange={e => setSearchR(e.target.value)}
-              placeholder="Filtrer..." className="w-full pl-8 pr-3 py-2 bg-white dark:bg-white/5 shadow-sm dark:shadow-none rounded-lg text-xs text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-white/8" />
+              placeholder="Filtrer..." className="w-full pl-8 pr-3 py-2 bg-white dark:bg-white/5 rounded-lg text-xs text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-white/8" />
           </div>
           <button onClick={toggleAll} className="w-full text-xs py-1.5 bg-blue-500/15 text-blue-400 rounded-lg font-semibold hover:bg-blue-500/25 transition border border-blue-500/20">
             {checkedIds.size === allResearchers.length ? 'Désélectionner tout' : 'Sélectionner tout'}
@@ -811,7 +753,7 @@ function Clustering() {
         </div>
         <div className="overflow-y-auto flex-1 p-2 space-y-0.5" style={{ maxHeight: '480px' }}>
           {filteredR.map(r => (
-            <label key={r._unique_id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white dark:bg-white/5 shadow-sm dark:shadow-none cursor-pointer transition">
+            <label key={r._unique_id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white dark:bg-white/5 cursor-pointer transition">
               <input type="checkbox" checked={checkedIds.has(r._unique_id)} onChange={() => toggleOne(r._unique_id)}
                 className="w-3.5 h-3.5 rounded accent-blue-500 flex-shrink-0" />
               <span className="text-xs text-slate-700 dark:text-slate-300 truncate">{r.name}</span>
@@ -822,20 +764,20 @@ function Clustering() {
 
       {/* Right: chart area */}
       <div className="flex-1 min-w-0 space-y-5">
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm">
+        <div className="p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white">Contrôle de Granularité</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Gauche = grands clusters · Droite = clusters spécialisés</p>
+              <p className="text-xs text-slate-500 mt-0.5">Gauche = grands domaines · Droite = domaines fins</p>
             </div>
             <div className="flex items-center gap-3">
               <span className="px-3 py-1 bg-indigo-500/15 text-indigo-400 rounded-lg text-sm font-bold border border-indigo-500/20">
-                {data ? `${data.total_clusters} cluster${data.total_clusters !== 1 ? 's' : ''}` : '…'}
+                {data ? `${data.total_clusters} domaine${data.total_clusters !== 1 ? 's' : ''} · ${data.total_researchers} chercheurs · ${data.total_students} doctorants` : '…'}
               </span>
               <div className="flex rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden text-xs font-semibold">
-                {[['physics', 'Physique'], ['cards', 'Cartes']].map(([v, l]) => (
+                {[['physics', 'Univers'], ['cards', 'Cartes']].map(([v, l]) => (
                   <button key={v} onClick={() => setViewMode(v)}
-                    className={`px-3 py-1.5 transition ${viewMode === v ? 'bg-indigo-600 text-slate-900 dark:text-white' : 'bg-white dark:bg-white/5 shadow-sm dark:shadow-none text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:bg-white/10'}`}>
+                    className={`px-3 py-1.5 transition ${viewMode === v ? 'bg-indigo-600 text-slate-900 dark:text-white' : 'bg-white dark:bg-white/5   text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:bg-white/10'}`}>
                     {l}
                   </button>
                 ))}
@@ -843,15 +785,34 @@ function Clustering() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-500 whitespace-nowrap">1 cluster</span>
+            <span className="text-xs text-slate-500 whitespace-nowrap">Grands domaines</span>
             <input type="range" min="0.05" max="0.95" step="0.05"
               value={granularity} onChange={e => setGranularity(+e.target.value)}
               className="flex-1 accent-indigo-500 cursor-pointer" />
-            <span className="text-xs text-slate-500 whitespace-nowrap">N clusters</span>
+            <span className="text-xs text-slate-500 whitespace-nowrap">Domaines fins</span>
           </div>
+          {yearOptions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-slate-200 dark:border-white/10 text-xs text-slate-500">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">Période des publications</span>
+              {[['start', 'De'], ['end', 'À']].map(([key, label]) => (
+                <label key={key} className="flex items-center gap-1.5">
+                  {label}
+                  <select value={years[key]} onChange={e => setYear(key, e.target.value)}
+                    className="py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white outline-none">
+                    <option value="">{key === 'start' ? 'début' : 'fin'}</option>
+                    {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
+                  </select>
+                </label>
+              ))}
+              {(years.start || years.end) && (
+                <button onClick={() => setYears({ start: '', end: '' })} className="text-indigo-500 hover:underline">Toute la période</button>
+              )}
+              {data?.meta && <span>{data.meta.publications_in_scope} publications attribuées dans cette période</span>}
+            </div>
+          )}
         </div>
 
-        {loading && <Spinner label="Clustering en cours sur les chercheurs sélectionnés…" />}
+        {loading && (!data || viewMode !== 'physics') && <Spinner label="Clustering en cours sur les chercheurs sélectionnés…" />}
         {error && !loading && (
           <div className="p-5 rounded-2xl border border-red-500/30 bg-red-500/5 text-red-400 text-sm">
             <strong>Erreur :</strong> {error}
@@ -867,20 +828,34 @@ function Clustering() {
           <div className="p-10 rounded-2xl border border-slate-200 dark:border-white/10 text-center text-slate-500">
             <Layers className="w-10 h-10 mx-auto mb-3 text-slate-600" />
             <p className="font-semibold">Aucune donnée de clustering</p>
-            <p className="text-sm mt-1">Déclenchez d'abord une synchronisation HAL.</p>
-            <button onClick={() => api.get('/api/sync/hal')}
-              className="mt-4 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-slate-900 dark:text-white rounded-xl text-sm font-semibold transition inline-flex items-center gap-2">
-              <RefreshCw className="w-4 h-4" /> Sync HAL
-            </button>
+            {(years.start || years.end) ? (
+              <p className="text-sm mt-1">Pas assez de publications avec mots-clés sur cette période : élargissez-la.</p>
+            ) : (
+              <>
+                <p className="text-sm mt-1">Déclenchez d'abord une synchronisation HAL.</p>
+                <button onClick={() => api.post('/api/sync/hal').catch(() => {})}
+                  className="mt-4 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-slate-900 dark:text-white rounded-xl text-sm font-semibold transition inline-flex items-center gap-2">
+                  <RefreshCw className="w-4 h-4" /> Sync HAL
+                </button>
+              </>
+            )}
           </div>
         )}
 
-        {data && !loading && data.clusters.length > 0 && viewMode === 'physics' && (
-          <WorldClassBubbleChart
+        {/* Stays mounted while reloading so full screen survives a granularity change. */}
+        {data && data.clusters.length > 0 && viewMode === 'physics' && (
+          <DomainUniverse
             clusters={data.clusters}
             bridges={data.bridges || []}
-            granularity={granularity}
-            researcherIds={[...checkedIds]}
+            unassignedStudents={data.unassigned_students || []}
+            unclassified={data.unclassified || []}
+            collaborations={data.collaborations || []}
+            projects={data.projects || []}
+            meta={data.meta || null}
+            granularity={data.granularity}
+            granularitySetting={granularity}
+            onGranularityChange={setGranularity}
+            loading={loading}
           />
         )}
 
@@ -896,12 +871,12 @@ function Clustering() {
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ delay: i * 0.04 }}
                   whileHover={{ scale: 1.02, y: -2 }}
-                  className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm hover:bg-slate-50 dark:bg-white/8 transition"
+                  className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-50 dark:bg-white/8 transition"
                 >
-                  <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r ${CLUSTER_COLORS[i % CLUSTER_COLORS.length]} text-slate-900 dark:text-white text-sm font-bold mb-3 shadow-lg`}>
+                  <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded border border-rule bg-subtle text-ink text-sm font-semibold mb-3`}>
                     <Layers className="w-3.5 h-3.5" /> {cluster.name || `Cluster ${i + 1}`}
                   </div>
-                  <p className="text-xs text-slate-500 mb-2">{cluster.size} chercheur{cluster.size > 1 ? 's' : ''}</p>
+                  <p className="text-xs text-slate-500 mb-2">{cluster.size} chercheur{cluster.size > 1 ? 's' : ''} · {cluster.student_count || 0} doctorant{cluster.student_count > 1 ? 's' : ''} · cohérence {Math.round((cluster.cohesion || 0) * 100)}%</p>
                   {cluster.keywords?.length > 0 && (
                     <div className="flex flex-wrap gap-1 mb-3">
                       {cluster.keywords.slice(0, 5).map((kw, j) => (
@@ -914,6 +889,12 @@ function Clustering() {
                       <Link key={m.id} to={`/researcher/${m.id}`}
                         className="text-xs px-2 py-1 bg-slate-50 dark:bg-white/8 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-white/15 hover:text-slate-900 dark:text-white transition border border-slate-200 dark:border-white/8">
                         {m.name}
+                      </Link>
+                    ))}
+                    {(cluster.students || []).map(s => (
+                      <Link key={s.id} to={`/researcher/${s.id}`}
+                        className="text-xs px-2 py-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 rounded-lg hover:bg-amber-500/20 transition border border-amber-500/30">
+                        ★ {s.name}
                       </Link>
                     ))}
                   </div>
@@ -946,6 +927,11 @@ function StatusBadge({ status }) {
       <AlertCircle className="w-3.5 h-3.5" /> Faible
     </span>
   );
+  if (status === 'partial') return (
+    <span className="flex items-center gap-1 text-xs font-semibold text-amber-400">
+      <AlertCircle className="w-3.5 h-3.5" /> Partiel
+    </span>
+  );
   if (status === 'syncing') return (
     <span className="flex items-center gap-1 text-xs font-semibold text-blue-400">
       <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Sync...
@@ -974,7 +960,11 @@ function DataSources() {
 
   const triggerSync = async (source) => {
     setSyncing(source);
-    await api.get(`/api/sync/${source}`);
+    try {
+      await api.post(`/api/sync/${source}`);
+    } catch {
+      // 409: a sync is already running; the status refresh below shows it.
+    }
     setTimeout(() => { setSyncing(''); load(); }, 2000);
   };
 
@@ -995,7 +985,7 @@ function DataSources() {
     <div className="space-y-6 p-1">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* HAL */}
-        <motion.div whileHover={{ scale: 1.01 }} className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm">
+        <motion.div whileHover={{ scale: 1.01 }} className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Database className="w-4 h-4 text-blue-400" /> HAL Archive
@@ -1022,7 +1012,7 @@ function DataSources() {
         </motion.div>
 
         {/* ADUM */}
-        <motion.div whileHover={{ scale: 1.01 }} className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm">
+        <motion.div whileHover={{ scale: 1.01 }} className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <GraduationCap className="w-4 h-4 text-violet-400" /> theses.fr (ADUM)
@@ -1050,7 +1040,7 @@ function DataSources() {
         </motion.div>
 
         {/* Website */}
-        <motion.div whileHover={{ scale: 1.01 }} className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm">
+        <motion.div whileHover={{ scale: 1.01 }} className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Activity className="w-4 h-4 text-emerald-400" /> Site LISTIC
@@ -1074,16 +1064,16 @@ function DataSources() {
       </div>
 
       {/* Per-researcher table */}
-      <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none backdrop-blur-sm">
+      <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <h3 className="font-bold text-slate-900 dark:text-white">Statut par Chercheur</h3>
           <div className="flex gap-2 flex-wrap">
             <select value={catFilter} onChange={e => setCatFilter(e.target.value)}
-              className="px-2 py-1.5 bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/10 rounded-lg text-xs text-slate-700 dark:text-slate-300 outline-none">
+              className="px-2 py-1.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-xs text-slate-700 dark:text-slate-300 outline-none">
               {categories.map(c => <option key={c} value={c} className="bg-slate-800">{c === 'all' ? 'Toutes catégories' : c.replace(/_/g, ' ')}</option>)}
             </select>
             <select value={halFilter} onChange={e => setHalFilter(e.target.value)}
-              className="px-2 py-1.5 bg-white dark:bg-white/5 shadow-sm dark:shadow-none border border-slate-200 dark:border-white/10 rounded-lg text-xs text-slate-700 dark:text-slate-300 outline-none">
+              className="px-2 py-1.5 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-xs text-slate-700 dark:text-slate-300 outline-none">
               <option value="all" className="bg-slate-800">Tous statuts HAL</option>
               <option value="ok" className="bg-slate-800">OK</option>
               <option value="low" className="bg-slate-800">Faible</option>
@@ -1105,7 +1095,7 @@ function DataSources() {
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-white/5">
               {filtered.map((r) => (
-                <tr key={r.uid} className="hover:bg-white dark:bg-white/5 shadow-sm dark:shadow-none transition group">
+                <tr key={r.uid} className="hover:bg-white dark:bg-white/5 transition group">
                   <td className="py-2 pr-4">
                     <Link to={`/researcher/${r.uid}`} className="font-medium text-slate-900 dark:text-white hover:text-blue-400 transition">
                       {r.name}
@@ -1145,7 +1135,7 @@ export default function AdvancedDashboard() {
   }, []);
 
   return (
-    <div className="bg-slate-50 dark:bg-[#0a0a0a] min-h-screen transition-colors duration-300 relative">
+    <div className="bg-slate-50 dark:bg-[#0b130d] min-h-screen transition-colors duration-300 relative">
     <div className="relative max-w-7xl mx-auto px-4 pb-32">
       {/* Header */}
       <div className="mb-6 flex items-start justify-between flex-wrap gap-4 pt-4">
@@ -1162,13 +1152,13 @@ export default function AdvancedDashboard() {
         </div>
         {syncStatus && (
           <div className="flex flex-wrap gap-2 text-xs">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-white/60 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/10 backdrop-blur-md">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-white/60 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/10">
               <Database className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span className="text-slate-700 dark:text-slate-300 font-medium">
                 {syncStatus.database.publications.toLocaleString()} pubs
               </span>
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-white/60 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/10 backdrop-blur-md">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-white/60 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/10">
               <Clock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span className="text-slate-700 dark:text-slate-300 font-medium">
                 HAL: {syncStatus.hal.status === 'syncing' ? 'sync...' : syncStatus.hal.last_sync ? 'à jour' : 'en attente'}

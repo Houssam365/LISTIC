@@ -1,7 +1,7 @@
 import { Handle, Position } from '@xyflow/react';
 
 export default function CategoryNode({ data }) {
-    const bg = data.color || '#8b5cf6';
+    const bg = data.color || '#0f766e';
 
     return (
         <div className="rf-node rf-node-category" style={{ '--node-color': bg }}>

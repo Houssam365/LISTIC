@@ -1,62 +1,137 @@
-import { Link, useLocation } from 'react-router-dom';
-import { Network, Sun, Moon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Menu, Moon, Sun, X } from 'lucide-react';
+
+const LINKS = [
+    { to: '/chercheurs', label: 'Chercheurs' },
+    { to: '/projects', label: 'Projets' },
+    { to: '/network', label: 'Réseau' },
+    { to: '/global-stats', label: 'Statistiques' },
+    { to: '/advanced', label: 'Vue Direction' },
+];
+
+const HERO_BTN = '!border-white !text-white hover:!bg-white/20';
+
+function ThemeButton({ theme, toggleTheme, onHero }) {
+    const dark = theme === 'dark';
+    return (
+        <button
+            type="button"
+            onClick={toggleTheme}
+            className={`btn-secondary !px-3 ${onHero ? HERO_BTN : ''}`}
+            aria-label={dark ? 'Passer au thème clair' : 'Passer au thème sombre'}
+        >
+            {dark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+            <span className="hidden sm:inline">{dark ? 'Clair' : 'Sombre'}</span>
+        </button>
+    );
+}
 
 export default function Navbar({ theme, toggleTheme }) {
+    const [openPath, setOpenPath] = useState(null);
     const location = useLocation();
+    // The sheet is open only on the route where it was opened, so navigation closes it.
+    const open = openPath === location.pathname;
+    const onHero = location.pathname === '/';
+    const setOpen = (value) => setOpenPath(value ? location.pathname : null);
+    const triggerRef = useRef(null);
+    const sheetRef = useRef(null);
 
-    const NavLink = ({ to, label, isBold = false }) => {
-        const isActive = location.pathname === to;
-        return (
-            <Link 
-                to={to} 
-                className={`text-xs tracking-wide transition-colors duration-200 hidden md:inline px-3 py-1.5 rounded-full ${
-                    isActive 
-                      ? 'bg-slate-200 dark:bg-white/10 text-slate-900 dark:text-white font-medium' 
-                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-white/5'
-                } ${isBold ? 'font-semibold text-slate-700 dark:text-slate-300' : ''}`}
-            >
-                {label}
-            </Link>
-        );
-    };
+    // Modal behaviour: trap focus, close on Escape, restore focus, lock scroll.
+    useEffect(() => {
+        if (!open) return undefined;
+        const sheet = sheetRef.current;
+        const focusables = () => sheet.querySelectorAll('a[href], button:not([disabled])');
+        focusables()[0]?.focus();
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const trigger = triggerRef.current;
+
+        const onKey = (e) => {
+            if (e.key === 'Escape') { setOpen(false); return; }
+            if (e.key !== 'Tab') return;
+            const items = focusables();
+            const first = items[0];
+            const last = items[items.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('keydown', onKey);
+            document.body.style.overflow = previousOverflow;
+            trigger?.focus();
+        };
+    }, [open]);
+
+    const desktopLink = ({ isActive }) =>
+        `px-3 h-16 inline-flex items-center border-b-2 text-[0.9375rem] transition-colors duration-150 ${
+            onHero
+                ? (isActive ? 'border-white font-semibold text-white' : 'border-transparent text-white/90 hover:text-white hover:border-white/60')
+                : (isActive ? 'border-action font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink hover:border-rule')
+        }`;
 
     return (
-        <nav className="sticky top-0 z-50 flex justify-center pt-6 px-4 pointer-events-none">
-            <div className="pointer-events-auto bg-white/80 dark:bg-[#131316]/80 backdrop-blur-xl border border-slate-200 dark:border-hairline shadow-lg dark:shadow-2xl rounded-full px-5 py-2.5 flex justify-between items-center w-full max-w-5xl">
-                
-                <Link to="/" className="flex items-center space-x-2.5 group">
-                    <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-slate-200 to-slate-100 dark:from-zinc-800 dark:to-zinc-700 flex items-center justify-center border border-slate-300 dark:border-white/10 group-hover:border-slate-400 dark:group-hover:border-zinc-500 transition-colors">
-                        <Network className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-300 group-hover:text-slate-900 dark:group-hover:text-white" />
-                    </div>
-                    <span className="text-sm font-semibold tracking-tight text-slate-800 dark:text-white">
-                        VisioListic
-                    </span>
+        <header className={onHero ? 'absolute inset-x-0 top-0 z-50' : 'sticky top-0 z-50 border-b border-rule bg-surface'}>
+            <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-5 md:px-8 lg:px-12">
+                <Link to="/" className={`font-serif text-xl font-semibold tracking-tight ${onHero ? 'text-white' : 'text-ink'}`}>
+                    LISTIC <span className={`font-sans text-[0.9375rem] font-normal ${onHero ? 'text-white/85' : 'text-muted'}`}>Intelligence</span>
                 </Link>
 
-                <div className="flex items-center space-x-1 ml-8">
-                    <NavLink to="/" label="Chercheurs" />
-                    <NavLink to="/projects" label="Projets" />
-                    <NavLink to="/network" label="Réseau" />
-                    <NavLink to="/global-stats" label="Statistiques" />
-                    <NavLink to="/advanced" label="Vue Direction" isBold={true} />
-                </div>
+                <nav aria-label="Navigation principale" className="hidden md:flex md:items-center">
+                    {LINKS.map(l => (
+                        <NavLink key={l.to} to={l.to} className={desktopLink}>{l.label}</NavLink>
+                    ))}
+                </nav>
 
-                <div className="flex items-center pl-6 border-l border-slate-200 dark:border-white/10 ml-6">
+                <div className="flex items-center gap-2">
+                    <ThemeButton theme={theme} toggleTheme={toggleTheme} onHero={onHero} />
                     <button
-                        onClick={toggleTheme}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full
-                          bg-slate-200 dark:bg-white/15 border border-slate-300 dark:border-white/20
-                          text-slate-700 dark:text-white font-medium text-xs
-                          hover:bg-slate-300 dark:hover:bg-white/25
-                          shadow-sm transition-all duration-200 focus:outline-none"
-                        aria-label="Toggle Theme"
+                        ref={triggerRef}
+                        type="button"
+                        className={`btn-secondary md:hidden ${onHero ? HERO_BTN : ''}`}
+                        aria-expanded={open}
+                        aria-controls="mobile-menu"
+                        onClick={() => setOpen(true)}
                     >
-                        {theme === 'dark'
-                          ? <><Sun className="w-3.5 h-3.5" /><span className="hidden sm:inline">Clair</span></>
-                          : <><Moon className="w-3.5 h-3.5" /><span className="hidden sm:inline">Sombre</span></>}
+                        <Menu className="h-5 w-5" aria-hidden="true" /> Menu
                     </button>
                 </div>
             </div>
-        </nav>
+
+            {open && (
+                <div
+                    id="mobile-menu"
+                    ref={sheetRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Menu"
+                    className="fixed inset-0 z-[60] flex flex-col bg-canvas md:hidden"
+                >
+                    <div className="flex h-16 items-center justify-between border-b border-rule bg-surface px-5">
+                        <span className="font-serif text-xl font-semibold text-ink">LISTIC</span>
+                        <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>
+                            <X className="h-5 w-5" aria-hidden="true" /> Fermer
+                        </button>
+                    </div>
+                    <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto px-5 py-4">
+                        <ul>
+                            <li className="rule-row">
+                                <NavLink to="/" end className={({ isActive }) => `flex min-h-[56px] items-center justify-between font-serif text-2xl ${isActive ? 'text-action' : 'text-ink'}`}>
+                                    {({ isActive }) => <>Accueil {isActive && <span className="meta">Page actuelle</span>}</>}
+                                </NavLink>
+                            </li>
+                            {LINKS.map(l => (
+                                <li key={l.to} className="rule-row">
+                                    <NavLink to={l.to} className={({ isActive }) => `flex min-h-[56px] items-center justify-between font-serif text-2xl ${isActive ? 'text-action' : 'text-ink'}`}>
+                                        {({ isActive }) => <>{l.label} {isActive && <span className="meta">Page actuelle</span>}</>}
+                                    </NavLink>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                </div>
+            )}
+        </header>
     );
 }

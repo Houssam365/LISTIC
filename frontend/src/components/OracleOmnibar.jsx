@@ -254,13 +254,11 @@ export default function OracleOmnibar() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15
-          border border-white/10 hover:border-white/20 text-slate-300 hover:text-white
-          text-xs font-medium transition-all duration-200 backdrop-blur-sm group"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 hover:border-white/20 text-slate-300 hover:text-white text-xs font-medium transition-all duration-200 group"
       >
         <Sparkles className="w-3.5 h-3.5 text-indigo-400 group-hover:animate-spin" />
         <span>Oracle</span>
-        <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-[10px] text-slate-400 font-mono">⌘K</kbd>
+        <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-[0.8125rem] text-slate-400 font-mono">⌘K</kbd>
       </motion.button>
 
       {/* Omnibar Modal */}
@@ -271,34 +269,27 @@ export default function OracleOmnibar() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[200] flex items-start justify-center pt-[15vh] px-4"
-            style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)' }}
+            style={{ background: 'rgba(0,0,0,0.6)' }}
             onClick={e => e.target === e.currentTarget && setOpen(false)}
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: -20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: -16 }}
-              transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+              transition={{ duration: 0.15 }}
               className="w-full max-w-2xl"
             >
               {/* Header glow */}
-              <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_80px_rgba(99,102,241,0.25)]"
-                style={{ background: 'linear-gradient(135deg, rgba(15,23,42,0.97) 0%, rgba(30,27,75,0.97) 100%)' }}
+              <div className="relative rounded-lg overflow-hidden border border-white/10"
+                style={{ background: 'rgb(15,23,42)' }}
               >
-                {/* Inner glow */}
-                <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent" />
 
                 {/* Search bar */}
                 <form onSubmit={handleSubmit} className="flex items-center gap-3 px-4 py-4 border-b border-white/8">
                   <div className="relative flex-shrink-0">
                     <Sparkles className={`w-5 h-5 text-indigo-400 ${thinking ? 'animate-spin' : ''}`} />
                     {thinking && (
-                      <motion.div
-                        className="absolute inset-0 rounded-full"
-                        style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.4), transparent)' }}
-                        animate={{ scale: [1, 1.8, 1], opacity: [1, 0, 1] }}
-                        transition={{ repeat: Infinity, duration: 1.2 }}
-                      />
+                      <span className="sr-only" role="status">Réflexion en cours</span>
                     )}
                   </div>
                   <input
@@ -315,8 +306,7 @@ export default function OracleOmnibar() {
                     </button>
                   )}
                   <button type="submit" disabled={!query.trim() || thinking}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40
-                      text-white text-xs font-bold rounded-lg transition">
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-bold rounded-lg transition">
                     <Zap className="w-3.5 h-3.5" />
                     Analyser
                   </button>
@@ -347,13 +337,13 @@ export default function OracleOmnibar() {
                     className="px-5 py-4 max-h-72 overflow-y-auto"
                   >
                     <div className="flex gap-2 mb-3">
-                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <div className="w-6 h-6 rounded-full bg-action text-on-action flex items-center justify-center flex-shrink-0 mt-0.5">
                         <Sparkles className="w-3 h-3 text-white" />
                       </div>
                       <div className="flex-1 text-sm text-slate-300 space-y-1 font-light">
                         {renderAnswer(displayedAnswer)}
                         {displayedAnswer.length < answer.length && (
-                          <span className="inline-block w-0.5 h-4 bg-indigo-400 animate-pulse ml-0.5" />
+                          <span className="inline-block w-0.5 h-4 bg-indigo-400 ml-0.5" />
                         )}
                       </div>
                     </div>

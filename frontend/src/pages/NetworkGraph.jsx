@@ -12,12 +12,12 @@ import {
 import '@xyflow/react/dist/style.css';
 import dagre from 'dagre';
 import { Search, Download, Zap } from 'lucide-react';
-import { AnimatePresence } from 'framer-motion';
 
 import api from '../lib/api';
 import GraphCustomNode from '../components/GraphCustomNode';
 import NetworkSubNav from '../components/NetworkSubNav';
 import Galaxy3D from '../components/Galaxy3D';
+import { nodeTypeLabel } from '../lib/networkTypes';
 
 const nodeTypes = {
     custom: GraphCustomNode,
@@ -61,7 +61,7 @@ const initialNodes = [
     {
         id: 'root',
         type: 'custom',
-        data: { label: 'LISTIC', type: 'root', color: '#ef4444' },
+        data: { label: 'LISTIC', type: 'root', color: '#1F6B46' },
         position: { x: 0, y: 0 },
     },
 ];
@@ -74,9 +74,10 @@ function NetworkGraphInner() {
     
     const [loading, setLoading] = useState(false);
     const [expandedNodes, setExpandedNodes] = useState(new Set());
-    const [info, setInfo] = useState("Click on the LISTIC node to start.");
+    const [info, setInfo] = useState("Activez le nœud LISTIC pour commencer.");
     const [researcherCache, setResearcherCache] = useState({});
     const [showGalaxy, setShowGalaxy] = useState(false);
+    const [activeId, setActiveId] = useState(null);
     
     const [searchQuery, setSearchQuery] = useState('');
     const [showSearchResults, setShowSearchResults] = useState(false);
@@ -143,7 +144,7 @@ function NetworkGraphInner() {
                 if (!newEdgesSet.has(edgeId)) {
                     newEdgesSet.add(edgeId);
                     currentEdges.push({ 
-                        id: edgeId, source: sourceId, target: n.id, animated: true, 
+                        id: edgeId, source: sourceId, target: n.id, animated: false, 
                         style: { stroke: n.data.color, strokeWidth: 2 }
                     });
                 }
@@ -154,15 +155,15 @@ function NetworkGraphInner() {
         try {
             if (type === 'researcher') {
                 localAddNodes('root', [
-                    { id: 'group-researchers', name: 'Chercheurs', color: '#3b82f6', type: 'group_researchers' },
-                    { id: 'group-projects', name: 'Projets', color: '#10b981', type: 'group_projects_global' }
+                    { id: 'group-researchers', name: 'Chercheurs', color: '#1F6B46', type: 'group_researchers' },
+                    { id: 'group-projects', name: 'Projets', color: '#3A7F69', type: 'group_projects_global' }
                 ]);
 
                 const resRes = await api.get('/researchers');
                 const researchers = resRes.data;
                 const categories = [...new Set(researchers.map(r => r.category || 'Uncategorized'))];
                 localAddNodes('group-researchers', categories.map(cat => ({
-                    id: `cat-${cat}`, name: cat, color: '#8b5cf6', type: 'category', raw_category: cat
+                    id: `cat-${cat}`, name: cat, color: '#0E716B', type: 'category', raw_category: cat
                 })));
                 
                 const categoryName = item.category || 'Uncategorized';
@@ -176,7 +177,7 @@ function NetworkGraphInner() {
 
                 const categoryResearchers = cacheUpdate[categoryName] || [];
                 localAddNodes(`cat-${categoryName}`, categoryResearchers.map(r => ({
-                    id: r._unique_id, name: r.name, subLabel: r.status, color: '#60a5fa', type: 'researcher', data: r
+                    id: r._unique_id, name: r.name, subLabel: r.status, color: '#1F6B46', type: 'researcher', data: r
                 })));
 
                 const finalNodes = Array.from(newNodesMap.values());
@@ -191,8 +192,8 @@ function NetworkGraphInner() {
 
             } else if (type === 'project') {
                 localAddNodes('root', [
-                    { id: 'group-researchers', name: 'Chercheurs', color: '#3b82f6', type: 'group_researchers' },
-                    { id: 'group-projects', name: 'Projets', color: '#10b981', type: 'group_projects_global' }
+                    { id: 'group-researchers', name: 'Chercheurs', color: '#1F6B46', type: 'group_researchers' },
+                    { id: 'group-projects', name: 'Projets', color: '#3A7F69', type: 'group_projects_global' }
                 ]);
 
                 const resProj = await api.get('/projects');
@@ -200,23 +201,23 @@ function NetworkGraphInner() {
                 setResearcherCache(prev => ({ ...prev, allProjects: projects }));
 
                 localAddNodes('group-projects', [
-                    { id: 'proj-collaborators-hal', name: 'Collaborateurs (HAL)', color: '#ec4899', type: 'proj_collab_hal' },
-                    { id: 'proj-partners', name: 'Partenaires', color: '#f59e0b', type: 'proj_partners_group' },
-                    { id: 'proj-funders', name: 'Financeurs', color: '#8b5cf6', type: 'proj_funders_group' },
-                    { id: 'proj-by-category', name: 'Par Catégorie', color: '#10b981', type: 'proj_by_category' }
+                    { id: 'proj-collaborators-hal', name: 'Collaborateurs (HAL)', color: '#557B43', type: 'proj_collab_hal' },
+                    { id: 'proj-partners', name: 'Partenaires', color: '#6B7464', type: 'proj_partners_group' },
+                    { id: 'proj-funders', name: 'Financeurs', color: '#0E716B', type: 'proj_funders_group' },
+                    { id: 'proj-by-category', name: 'Par Catégorie', color: '#3A7F69', type: 'proj_by_category' }
                 ]);
 
                 const pType = item.type || 'Autres';
                 const types = [...new Set(projects.map(p => p.type || 'Autres'))];
                 localAddNodes('proj-by-category', types.map(t => ({
-                    id: `proj-type-${t}`, name: t, color: '#10b981', type: 'project_category', raw_type: t
+                    id: `proj-type-${t}`, name: t, color: '#3A7F69', type: 'project_category', raw_type: t
                 })));
                 
                 localAddNodes(`proj-type-${pType}`, [
-                    { id: `cat-${pType}-collab-hal`, name: 'Collaborateurs (HAL)', color: '#ec4899', type: 'cat_collab_hal', categoryName: pType },
-                    { id: `cat-${pType}-partners`, name: 'Partenaires', color: '#f59e0b', type: 'cat_partners', categoryName: pType },
-                    { id: `cat-${pType}-funders`, name: 'Financeurs', color: '#8b5cf6', type: 'cat_funders', categoryName: pType },
-                    { id: `cat-${pType}-projects-list`, name: 'Liste des Projets', color: '#34d399', type: 'cat_projects_list', categoryName: pType }
+                    { id: `cat-${pType}-collab-hal`, name: 'Collaborateurs (HAL)', color: '#557B43', type: 'cat_collab_hal', categoryName: pType },
+                    { id: `cat-${pType}-partners`, name: 'Partenaires', color: '#6B7464', type: 'cat_partners', categoryName: pType },
+                    { id: `cat-${pType}-funders`, name: 'Financeurs', color: '#0E716B', type: 'cat_funders', categoryName: pType },
+                    { id: `cat-${pType}-projects-list`, name: 'Liste des Projets', color: '#3A7F69', type: 'cat_projects_list', categoryName: pType }
                 ]);
 
                 const pCache = {};
@@ -230,7 +231,7 @@ function NetworkGraphInner() {
                 setResearcherCache(prev => ({ ...prev, ...pCache, [`cat-projects-${pType}`]: catProjects }));
                 
                 localAddNodes(`cat-${pType}-projects-list`, catProjects.map(p => ({
-                    id: p._unique_id || `proj-${p.NOM}`, name: p.NOM, color: '#34d399', type: 'item_project_global', data: p
+                    id: p._unique_id || `proj-${p.NOM}`, name: p.NOM, color: '#3A7F69', type: 'item_project_global', data: p
                 })));
 
                 const finalNodes = Array.from(newNodesMap.values());
@@ -316,7 +317,7 @@ function NetworkGraphInner() {
                     id: `e-${sourceNodeId}-${n.id}`,
                     source: sourceNodeId,
                     target: n.id,
-                    animated: true,
+                    animated: false,
                     style: { stroke: n.data.color, strokeWidth: 2 }
                 }));
 
@@ -374,7 +375,7 @@ function NetworkGraphInner() {
         // Toggle Expand/Collapse
         if (expandedNodes.has(id)) {
             removeNodeAndDescendants(id);
-            setInfo(`Collapsed ${name}.`);
+            setInfo(`Replié : ${name}.`);
             return;
         }
 
@@ -385,11 +386,11 @@ function NetworkGraphInner() {
             // 1. Root
             if (type === 'root') {
                 const newNodes = [
-                    { id: 'group-researchers', name: 'Chercheurs', color: '#3b82f6', type: 'group_researchers' },
-                    { id: 'group-projects', name: 'Projets', color: '#10b981', type: 'group_projects_global' }
+                    { id: 'group-researchers', name: 'Chercheurs', color: '#1F6B46', type: 'group_researchers' },
+                    { id: 'group-projects', name: 'Projets', color: '#3A7F69', type: 'group_projects_global' }
                 ];
                 addNodesAndLinks(id, newNodes);
-                setInfo("Expanded LISTIC. Choose Researchers or Projects.");
+                setInfo("Nœud LISTIC déplié. Choisissez Chercheurs ou Projets.");
                 return;
             }
 
@@ -401,10 +402,10 @@ function NetworkGraphInner() {
                 setResearcherCache(prev => ({ ...prev, allProjects: projects }));
 
                 const newNodes = [
-                    { id: 'proj-collaborators-hal', name: 'Collaborateurs (HAL)', color: '#ec4899', type: 'proj_collab_hal' },
-                    { id: 'proj-partners', name: 'Partenaires', color: '#f59e0b', type: 'proj_partners_group' },
-                    { id: 'proj-funders', name: 'Financeurs', color: '#8b5cf6', type: 'proj_funders_group' },
-                    { id: 'proj-by-category', name: 'Par Catégorie', color: '#10b981', type: 'proj_by_category' }
+                    { id: 'proj-collaborators-hal', name: 'Collaborateurs (HAL)', color: '#557B43', type: 'proj_collab_hal' },
+                    { id: 'proj-partners', name: 'Partenaires', color: '#6B7464', type: 'proj_partners_group' },
+                    { id: 'proj-funders', name: 'Financeurs', color: '#0E716B', type: 'proj_funders_group' },
+                    { id: 'proj-by-category', name: 'Par Catégorie', color: '#3A7F69', type: 'proj_by_category' }
                 ];
                 addNodesAndLinks(id, newNodes);
                 setInfo("Choisissez: Collaborateurs HAL, Partenaires, Financeurs ou Par Catégorie.");
@@ -418,7 +419,7 @@ function NetworkGraphInner() {
                 const types = [...new Set(projects.map(p => p.type || 'Autres'))];
 
                 const newNodes = types.map(t => ({
-                    id: `proj-type-${t}`, name: t, color: '#10b981', type: 'project_category', raw_type: t
+                    id: `proj-type-${t}`, name: t, color: '#3A7F69', type: 'project_category', raw_type: t
                 }));
 
                 const cacheUpdate = {};
@@ -449,7 +450,7 @@ function NetworkGraphInner() {
                 setResearcherCache(prev => ({ ...prev, partnerProjects: partnerMap }));
 
                 const newNodes = Object.keys(partnerMap).slice(0, 30).map(partner => ({
-                    id: `partner-${partner.replace(/\s+/g, '_')}`, name: partner, color: '#fbbf24', type: 'item_partner', partnerName: partner
+                    id: `partner-${partner.replace(/\s+/g, '_')}`, name: partner, color: '#7A6F32', type: 'item_partner', partnerName: partner
                 }));
                 addNodesAndLinks(id, newNodes);
                 setInfo(`${Object.keys(partnerMap).length} partenaires trouvés.`);
@@ -461,7 +462,7 @@ function NetworkGraphInner() {
                 const partnerName = customData.partnerName;
                 const projects = (researcherCache.partnerProjects || {})[partnerName] || [];
                 const newNodes = projects.map(p => ({
-                    id: `partner-proj-${p._unique_id}`, name: p.NOM, subLabel: 'Project', color: '#fcd34d', type: 'item_project_leaf', data: p
+                    id: `partner-proj-${p._unique_id}`, name: p.NOM, subLabel: 'Project', color: '#7A6F32', type: 'item_project_leaf', data: p
                 }));
                 addNodesAndLinks(id, newNodes);
                 setInfo(`${projects.length} projets avec ${partnerName}.`);
@@ -483,7 +484,7 @@ function NetworkGraphInner() {
                  setResearcherCache(prev => ({ ...prev, funderProjects: funderMap }));
  
                  const newNodes = Object.keys(funderMap).slice(0, 30).map(funder => ({
-                     id: `funder-${funder.replace(/\s+/g, '_')}`, name: funder, color: '#a78bfa', type: 'item_funder', funderName: funder
+                     id: `funder-${funder.replace(/\s+/g, '_')}`, name: funder, color: '#0E716B', type: 'item_funder', funderName: funder
                  }));
                  addNodesAndLinks(id, newNodes);
                  setInfo(`${Object.keys(funderMap).length} financeurs trouvés.`);
@@ -494,7 +495,7 @@ function NetworkGraphInner() {
                  const funderName = customData.funderName;
                  const projects = (researcherCache.funderProjects || {})[funderName] || [];
                  const newNodes = projects.map(p => ({
-                     id: `funder-proj-${p._unique_id}`, name: p.NOM, subLabel: 'Project', color: '#c4b5fd', type: 'item_project_leaf', data: p
+                     id: `funder-proj-${p._unique_id}`, name: p.NOM, subLabel: 'Project', color: '#0E716B', type: 'item_project_leaf', data: p
                  }));
                  addNodesAndLinks(id, newNodes);
                  setInfo(`${projects.length} projets financés par ${funderName}.`);
@@ -515,7 +516,7 @@ function NetworkGraphInner() {
                         collaborators.push({ name: authorFacet[i], count: authorFacet[i + 1] });
                     }
                     const newNodes = collaborators.map(c => ({
-                        id: `hal-collab-${c.name.replace(/\s+/g, '_')}`, name: c.name, subLabel: `Docs: ${c.count}`, color: '#f9a8d4', type: 'item_collab', collabName: c.name
+                        id: `hal-collab-${c.name.replace(/\s+/g, '_')}`, name: c.name, subLabel: `Docs: ${c.count}`, color: '#3A7F69', type: 'item_collab', collabName: c.name
                     }));
                     addNodesAndLinks(id, newNodes);
                     setInfo(`${collaborators.length} collaborateurs HAL trouvés.`);
@@ -535,10 +536,10 @@ function NetworkGraphInner() {
                 setResearcherCache(prev => ({ ...prev, [`cat-projects-${categoryName}`]: catProjects }));
 
                 const newNodes = [
-                    { id: `cat-${categoryName}-collab-hal`, name: 'Collaborateurs (HAL)', color: '#ec4899', type: 'cat_collab_hal', categoryName },
-                    { id: `cat-${categoryName}-partners`, name: 'Partenaires', color: '#f59e0b', type: 'cat_partners', categoryName },
-                    { id: `cat-${categoryName}-funders`, name: 'Financeurs', color: '#8b5cf6', type: 'cat_funders', categoryName },
-                    { id: `cat-${categoryName}-projects-list`, name: 'Liste des Projets', color: '#34d399', type: 'cat_projects_list', categoryName }
+                    { id: `cat-${categoryName}-collab-hal`, name: 'Collaborateurs (HAL)', color: '#557B43', type: 'cat_collab_hal', categoryName },
+                    { id: `cat-${categoryName}-partners`, name: 'Partenaires', color: '#6B7464', type: 'cat_partners', categoryName },
+                    { id: `cat-${categoryName}-funders`, name: 'Financeurs', color: '#0E716B', type: 'cat_funders', categoryName },
+                    { id: `cat-${categoryName}-projects-list`, name: 'Liste des Projets', color: '#3A7F69', type: 'cat_projects_list', categoryName }
                 ];
                 addNodesAndLinks(id, newNodes);
                 setInfo(`Catégorie ${name}: Choisissez une vue.`);
@@ -548,7 +549,7 @@ function NetworkGraphInner() {
             if (type === 'cat_projects_list') {
                 const catProjects = researcherCache[`cat-projects-${customData.categoryName}`] || [];
                 const newNodes = catProjects.map(p => ({
-                    id: p._unique_id || `proj-${p.NOM}`, name: p.NOM, color: '#34d399', type: 'item_project_global', data: p
+                    id: p._unique_id || `proj-${p.NOM}`, name: p.NOM, color: '#3A7F69', type: 'item_project_global', data: p
                 }));
                 addNodesAndLinks(id, newNodes);
                 setInfo(`${catProjects.length} projets ${customData.categoryName}.`);
@@ -569,7 +570,7 @@ function NetworkGraphInner() {
                 });
                 setResearcherCache(prev => ({ ...prev, [`cat-partner-projects-${customData.categoryName}`]: partnerMap }));
                 const newNodes = Object.keys(partnerMap).map(partner => ({
-                    id: `cat-partner-${customData.categoryName}-${partner.replace(/\s+/g, '_')}`, name: partner, color: '#fbbf24', type: 'cat_item_partner', partnerName: partner, categoryName: customData.categoryName
+                    id: `cat-partner-${customData.categoryName}-${partner.replace(/\s+/g, '_')}`, name: partner, color: '#7A6F32', type: 'cat_item_partner', partnerName: partner, categoryName: customData.categoryName
                 }));
                 addNodesAndLinks(id, newNodes);
                 setInfo(`${Object.keys(partnerMap).length} partenaires pour ${customData.categoryName}.`);
@@ -580,7 +581,7 @@ function NetworkGraphInner() {
                 const partnerMap = researcherCache[`cat-partner-projects-${customData.categoryName}`] || {};
                 const projects = partnerMap[customData.partnerName] || [];
                 const newNodes = projects.map(p => ({
-                    id: `cat-partner-proj-${customData.categoryName}-${p._unique_id}`, name: p.NOM, color: '#fcd34d', type: 'item_project_leaf', data: p
+                    id: `cat-partner-proj-${customData.categoryName}-${p._unique_id}`, name: p.NOM, color: '#7A6F32', type: 'item_project_leaf', data: p
                 }));
                 addNodesAndLinks(id, newNodes);
                 setInfo(`${projects.length} projets avec ${customData.partnerName}.`);
@@ -601,7 +602,7 @@ function NetworkGraphInner() {
                  });
                  setResearcherCache(prev => ({ ...prev, [`cat-funder-projects-${customData.categoryName}`]: funderMap }));
                  const newNodes = Object.keys(funderMap).map(funder => ({
-                     id: `cat-funder-${customData.categoryName}-${funder.replace(/\s+/g, '_')}`, name: funder, color: '#a78bfa', type: 'cat_item_funder', funderName: funder, categoryName: customData.categoryName
+                     id: `cat-funder-${customData.categoryName}-${funder.replace(/\s+/g, '_')}`, name: funder, color: '#0E716B', type: 'cat_item_funder', funderName: funder, categoryName: customData.categoryName
                  }));
                  addNodesAndLinks(id, newNodes);
                  setInfo(`${Object.keys(funderMap).length} financeurs pour ${customData.categoryName}.`);
@@ -612,7 +613,7 @@ function NetworkGraphInner() {
                  const funderMap = researcherCache[`cat-funder-projects-${customData.categoryName}`] || {};
                  const projects = funderMap[customData.funderName] || [];
                  const newNodes = projects.map(p => ({
-                     id: `cat-funder-proj-${customData.categoryName}-${p._unique_id}`, name: p.NOM, color: '#c4b5fd', type: 'item_project_leaf', data: p
+                     id: `cat-funder-proj-${customData.categoryName}-${p._unique_id}`, name: p.NOM, color: '#0E716B', type: 'item_project_leaf', data: p
                  }));
                  addNodesAndLinks(id, newNodes);
                  setInfo(`${projects.length} projets avec ${customData.funderName}.`);
@@ -636,7 +637,7 @@ function NetworkGraphInner() {
                         collaborators.push({ name: authorFacet[i], count: authorFacet[i + 1] });
                     }
                     const newNodes = collaborators.map(c => ({
-                        id: `cat-hal-collab-${customData.categoryName}-${c.name.replace(/\s+/g, '_')}`, name: c.name, subLabel: `Docs: ${c.count}`, color: '#f9a8d4', type: 'item_collab', collabName: c.name
+                        id: `cat-hal-collab-${customData.categoryName}-${c.name.replace(/\s+/g, '_')}`, name: c.name, subLabel: `Docs: ${c.count}`, color: '#3A7F69', type: 'item_collab', collabName: c.name
                     }));
                     addNodesAndLinks(id, newNodes);
                     setInfo(`${collaborators.length} collaborateurs HAL trouvés.`);
@@ -657,7 +658,7 @@ function NetworkGraphInner() {
                     const researchers = res.data;
                     const categories = [...new Set(researchers.map(r => r.category || 'Uncategorized'))];
                     const newNodes = categories.map(cat => ({
-                        id: `cat-${cat}`, name: cat, color: '#8b5cf6', type: 'category', raw_category: cat
+                        id: `cat-${cat}`, name: cat, color: '#0E716B', type: 'category', raw_category: cat
                     }));
                     const cacheUpdate = {};
                     researchers.forEach(r => {
@@ -667,10 +668,10 @@ function NetworkGraphInner() {
                     });
                     setResearcherCache(prev => ({ ...prev, ...cacheUpdate }));
                     addNodesAndLinks(id, newNodes);
-                    setInfo("Expanded Researchers. Click a category.");
+                    setInfo("Chercheurs dépliés. Choisissez une catégorie.");
                 } catch (err) {
                     console.error(err);
-                    setInfo("Error loading researchers.");
+                    setInfo("Erreur de chargement des chercheurs.");
                 } finally {
                     setLoading(false);
                 }
@@ -680,27 +681,27 @@ function NetworkGraphInner() {
             if (type === 'category') {
                 const categoryResearchers = researcherCache[customData.raw_category] || [];
                 const newNodes = categoryResearchers.map(r => ({
-                    id: r._unique_id, name: r.name, subLabel: r.status, color: '#60a5fa', type: 'researcher', data: r
+                    id: r._unique_id, name: r.name, subLabel: r.status, color: '#1F6B46', type: 'researcher', data: r
                 }));
                 addNodesAndLinks(id, newNodes);
-                setInfo(`Showing researchers in ${name}.`);
+                setInfo(`Chercheurs de la catégorie ${name}.`);
                 return;
             }
 
             if (type === 'researcher') {
                 const newNodes = [
-                    { id: `p-proj-${id}`, name: 'Publications', color: '#f59e0b', type: 'researcher_projects', parentId: id },
-                    { id: `p-collab-${id}`, name: 'Collaborateurs', color: '#ec4899', type: 'researcher_collabs', parentId: id }
+                    { id: `p-proj-${id}`, name: 'Publications', color: '#6B7464', type: 'researcher_projects', parentId: id },
+                    { id: `p-collab-${id}`, name: 'Collaborateurs', color: '#557B43', type: 'researcher_collabs', parentId: id }
                 ];
                 addNodesAndLinks(id, newNodes);
-                setInfo(`Loading data for ${name}...`);
+                setInfo(`Chargement des données de ${name}…`);
                 try {
                     const res = await api.get(`/researcher/${id}`);
                     setResearcherCache(prev => ({ ...prev, [`details-${id}`]: res.data }));
-                    setInfo(`Loaded data for ${name}. Click sub-nodes to see details.`);
+                    setInfo(`Données chargées pour ${name}. Dépliez les sous-nœuds.`);
                 } catch (e) {
                     console.error(e);
-                    setInfo(`Error loading details for ${name}.`);
+                    setInfo(`Erreur de chargement pour ${name}.`);
                 }
                 return;
             }
@@ -708,7 +709,7 @@ function NetworkGraphInner() {
             if (type === 'researcher_projects') {
                 const parentId = customData.parentId;
                 const details = researcherCache[`details-${parentId}`];
-                if (!details || !details.stats) { setInfo("Data missing."); return; }
+                if (!details || !details.stats) { setInfo("Données manquantes."); return; }
                 const stats = details.stats.hal.found ? details.stats.hal : details.stats.dblp;
                 const pubs = stats?.recent_publications || [];
                 const newNodes = pubs.slice(0, 5).map((pub, idx) => {
@@ -717,41 +718,41 @@ function NetworkGraphInner() {
                     let authors = pub.authFullName_s || [];
                     if (!Array.isArray(authors)) authors = [authors];
                     return {
-                        id: `pub-${parentId}-${idx}`, name: rawTitle, authors, color: '#fcd34d', type: 'item_project'
+                        id: `pub-${parentId}-${idx}`, name: rawTitle, authors, color: '#7A6F32', type: 'item_project'
                     };
                 });
                 addNodesAndLinks(id, newNodes);
-                setInfo(`Showing ${pubs.length} recent publications.`);
+                setInfo(`${pubs.length} publications récentes.`);
                 return;
             }
 
             if (type === 'item_project') {
                 const authors = customData.authors || [];
                 const newNodes = authors.map((authorName) => ({
-                    id: `author-${id}-${authorName.replace(/\s+/g, '_')}`, name: authorName, color: '#f9a8d4', type: 'item_collab', collabName: authorName
+                    id: `author-${id}-${authorName.replace(/\s+/g, '_')}`, name: authorName, color: '#3A7F69', type: 'item_collab', collabName: authorName
                 }));
                 addNodesAndLinks(id, newNodes);
-                setInfo(`Showing ${authors.length} authors.`);
+                setInfo(`${authors.length} auteurs.`);
                 return;
             }
 
             if (type === 'researcher_collabs') {
                 const parentId = customData.parentId;
                 const details = researcherCache[`details-${parentId}`];
-                if (!details || !details.stats) { setInfo("Data missing."); return; }
+                if (!details || !details.stats) { setInfo("Données manquantes."); return; }
                 const stats = details.stats.hal.found ? details.stats.hal : details.stats.dblp;
                 const collabs = Object.entries(stats?.top_collaborators || {}).slice(0, 10);
                 const newNodes = collabs.map(([collabName]) => ({
-                    id: `collab-${parentId}-${collabName.replace(/\s+/g, '_')}`, name: collabName, color: '#f9a8d4', type: 'item_collab', collabName
+                    id: `collab-${parentId}-${collabName.replace(/\s+/g, '_')}`, name: collabName, color: '#3A7F69', type: 'item_collab', collabName
                 }));
                 addNodesAndLinks(id, newNodes);
-                setInfo("Expanded Collaborators.");
+                setInfo("Collaborateurs dépliés.");
                 return;
             }
 
             if (type === 'item_collab') {
                 const collabName = customData.collabName || customData.label;
-                setInfo(`Loading data for ${collabName}...`);
+                setInfo(`Chargement des données de ${collabName}…`);
                 setLoading(true);
                 try {
                     const halUrl = `https://api.archives-ouvertes.fr/search/?q=authFullName_t:"${encodeURIComponent(collabName)}"&wt=json&fl=title_s,producedDateY_i,docType_s,keyword_s,authFullName_s,journalTitle_s&rows=50&sort=producedDateY_i%20desc`;
@@ -759,7 +760,7 @@ function NetworkGraphInner() {
                     const data = await response.json();
                     const docs = data.response?.docs || [];
                     if (docs.length === 0) {
-                        setInfo(`No publications found for ${collabName}.`); setLoading(false); return;
+                        setInfo(`Aucune publication trouvée pour ${collabName}.`); setLoading(false); return;
                     }
                     const coAuthors = [];
                     docs.forEach(d => {
@@ -781,14 +782,14 @@ function NetworkGraphInner() {
                     }));
 
                     const newNodes = [
-                        { id: `p-proj-${id}`, name: 'Publications', color: '#f59e0b', type: 'researcher_projects', parentId: id },
-                        { id: `p-collab-${id}`, name: 'Collaborateurs', color: '#ec4899', type: 'researcher_collabs', parentId: id }
+                        { id: `p-proj-${id}`, name: 'Publications', color: '#6B7464', type: 'researcher_projects', parentId: id },
+                        { id: `p-collab-${id}`, name: 'Collaborateurs', color: '#557B43', type: 'researcher_collabs', parentId: id }
                     ];
                     addNodesAndLinks(id, newNodes);
-                    setInfo(`Loaded ${docs.length} publications for ${collabName}.`);
+                    setInfo(`${docs.length} publications chargées pour ${collabName}.`);
                 } catch (e) {
                     console.error(e);
-                    setInfo(`Error loading data for ${collabName}.`);
+                    setInfo(`Erreur de chargement pour ${collabName}.`);
                 } finally {
                     setLoading(false);
                 }
@@ -800,125 +801,100 @@ function NetworkGraphInner() {
         }
     }, [expandedNodes, addNodesAndLinks, removeNodeAndDescendants, researcherCache]);
 
+    const activate = useCallback((node) => {
+        setActiveId(node.id);
+        handleNodeClick(null, node);
+    }, [handleNodeClick]);
+
+    const activeNode = nodes.find(n => n.id === activeId);
+    const activeLinks = activeNode ? edges.filter(e => e.source === activeNode.id || e.target === activeNode.id).length : 0;
+    const listedNodes = (searchQuery.trim() ? searchResults : nodes.slice(0, 200));
+
     return (
         <>
-        <div className="flex flex-col h-[calc(100vh-80px)] w-full px-4 overflow-hidden pt-2">
-            <NetworkSubNav onSelectElement={expandToElement} />
-            <div className="flex-1 relative overflow-hidden bg-slate-950 rounded-3xl shadow-2xl border border-slate-800">
-                {/* Info Panel */}
-            <div className="absolute top-4 left-4 z-10 p-3 max-w-xs pointer-events-none select-none">
-                <p className="text-slate-400 text-xs mb-2">
-                    Click to expand, click again to collapse.
+        <div className="mx-auto w-full max-w-[1440px] px-5 pb-10 md:px-8">
+            <header className="pb-6 pt-10">
+                <p className="kicker mb-3">Réseau</p>
+                <h1 className="text-[clamp(2rem,3vw,3rem)] leading-[1.08]">Réseau de collaborations</h1>
+                <p className="mt-3 max-w-[720px] text-ink-2">
+                    Chaque nœud est une entité (chercheur, projet, partenaire…) ; chaque lien indique une relation d’appartenance ou de collaboration. Activez un nœud pour le déplier ou le replier.
                 </p>
-                <div className="text-xs text-blue-400 font-mono bg-slate-900/80 backdrop-blur-md p-2 rounded-xl border border-slate-800/80 shadow-lg">
-                    &gt; {info}
-                </div>
-            </div>
+            </header>
 
-            {/* Search and Action Bar */}
-            <div className="absolute top-4 right-4 z-20 flex flex-col items-end">
-                <div className="relative">
-                    <div className="flex items-center bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl overflow-hidden shadow-2xl transition-all focus-within:border-blue-500/50 focus-within:ring-2 focus-within:ring-blue-500/20">
-                        <Search className="w-4 h-4 text-slate-400 ml-3" />
-                        <input
-                            type="text"
-                            placeholder="Rechercher un nœud..."
-                            value={searchQuery}
-                            onChange={(e) => {
-                                setSearchQuery(e.target.value);
-                                setShowSearchResults(true);
-                            }}
-                            onFocus={() => setShowSearchResults(true)}
-                            onBlur={() => setTimeout(() => setShowSearchResults(false), 200)}
-                            className="bg-transparent text-white text-sm px-3 py-2.5 w-64 outline-none placeholder-slate-500"
-                        />
-                        {searchQuery && (
-                            <button
-                                onClick={() => { setSearchQuery(''); setShowSearchResults(false); }}
-                                className="text-slate-400 hover:text-white px-3 transition-colors"
-                            >
-                                ✕
-                            </button>
-                        )}
+            <NetworkSubNav onSelectElement={expandToElement} />
+
+            <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+                <section aria-label="Graphe" className="relative h-[70vh] min-h-[420px] overflow-hidden rounded-lg border border-rule bg-surface">
+                    <ReactFlow
+                        nodes={nodes}
+                        edges={edges}
+                        onNodesChange={onNodesChange}
+                        onEdgesChange={onEdgesChange}
+                        onNodeClick={(e, node) => { setActiveId(node.id); handleNodeClick(e, node); }}
+                        nodeTypes={nodeTypes}
+                        fitView
+                        fitViewOptions={{ padding: 0.2 }}
+                        minZoom={0.1}
+                        maxZoom={2}
+                        proOptions={{ hideAttribution: true }}
+                    >
+                        <Background gap={24} size={1} />
+                        <Controls showInteractive={false} />
+                        <MiniMap nodeColor={(n) => n.data?.color || '#1F6B46'} pannable zoomable ariaLabel="Aperçu du graphe" />
+                    </ReactFlow>
+                    {loading && <p role="status" className="absolute bottom-4 left-4 z-10 rounded border border-control bg-surface px-3 py-2 text-sm">Chargement des données…</p>}
+                </section>
+
+                <aside aria-label="Détail et liste des nœuds" className="flex max-h-[70vh] min-h-[420px] flex-col rounded-lg border border-rule bg-surface">
+                    <div className="border-b border-rule p-4">
+                        <p role="status" aria-live="polite" className="text-sm text-ink-2">{info}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" className="btn-secondary" onClick={() => fitView({ padding: 0.2, duration: 0 })}>Recentrer</button>
+                            <button type="button" className="btn-secondary" onClick={exportGraphData}><Download className="h-4 w-4" aria-hidden="true" /> Exporter JSON</button>
+                            <button type="button" className="btn-secondary" onClick={() => setShowGalaxy(true)} title="Vue 3D exploratoire"><Zap className="h-4 w-4" aria-hidden="true" /> Vue 3D</button>
+                        </div>
                     </div>
-                    {showSearchResults && searchResults.length > 0 && (
-                        <div className="absolute top-full right-0 mt-2 w-full bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-2xl max-h-64 overflow-y-auto z-50">
-                            {searchResults.map((node) => (
-                                <button
-                                    key={node.id}
-                                    onClick={() => zoomToNode(node)}
-                                    className="w-full text-left px-4 py-3 text-sm text-slate-300 hover:bg-slate-800 hover:text-white transition-colors flex items-center gap-3 border-b border-slate-800/50 last:border-b-0"
-                                >
-                                    <span
-                                        className="w-2.5 h-2.5 rounded-full flex-shrink-0 shadow-[0_0_8px_currentColor]"
-                                        style={{ backgroundColor: node.data.color, color: node.data.color }}
-                                    />
-                                    <span className="truncate font-medium">{node.data.label}</span>
-                                    <span className="text-xs text-slate-500 ml-auto bg-slate-800 px-2 py-0.5 rounded-md">{node.data.type}</span>
-                                </button>
-                            ))}
+
+                    {activeNode && (
+                        <div className="border-b border-rule p-4">
+                            <p className="meta">{nodeTypeLabel(activeNode.data.type)}</p>
+                            <p className="font-serif text-xl font-semibold">{activeNode.data.label}</p>
+                            {activeNode.data.subLabel && <p className="text-ink-2">{activeNode.data.subLabel}</p>}
+                            <p className="meta mt-1">{activeLinks} lien{activeLinks > 1 ? 's' : ''} · {expandedNodes.has(activeNode.id) ? 'déplié' : 'replié'}</p>
                         </div>
                     )}
-                </div>
 
-                <div className="mt-3 flex items-center justify-end gap-4 w-full px-1">
-                    <span className="text-xs text-slate-500 font-medium tracking-wide">
-                        {nodes.length} NŒUDS
-                    </span>
-                    <button
-                        onClick={() => setShowGalaxy(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-gradient-to-r from-indigo-600/80 to-violet-600/80 hover:from-indigo-500/90 hover:to-violet-500/90 text-white rounded-lg transition-all border border-indigo-500/50 shadow-[0_0_15px_rgba(99,102,241,0.3)] hover:shadow-[0_0_25px_rgba(99,102,241,0.5)]"
-                        title="Mode exploration 3D — Galaxie LISTIC"
-                    >
-                        <Zap className="w-3.5 h-3.5" />
-                        🌌 Galaxy 3D
-                    </button>
-                    <button
-                        onClick={exportGraphData}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition-all border border-slate-700/50 hover:border-slate-500/50 shadow-lg"
-                        title="Exporter le graphe en JSON"
-                    >
-                        <Download className="w-3.5 h-3.5" />
-                        Exporter
-                    </button>
-                </div>
-            </div>
+                    <div className="p-4 pb-2">
+                        <label htmlFor="net-q" className="field-label">Rechercher un nœud</label>
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-muted" aria-hidden="true" />
+                            <input id="net-q" type="search" className="field !pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                        </div>
+                        <p className="meta mt-2">{nodes.length} nœud{nodes.length > 1 ? 's' : ''} · {edges.length} lien{edges.length > 1 ? 's' : ''}</p>
+                    </div>
 
-            <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                onNodeClick={handleNodeClick}
-                nodeTypes={nodeTypes}
-                fitView
-                fitViewOptions={{ padding: 0.2 }}
-                minZoom={0.1}
-                maxZoom={2}
-                className="bg-slate-950"
-            >
-                <Background color="#1e293b" gap={20} size={2} className="opacity-50" />
-                <Controls className="!bg-slate-900/80 !border-slate-800/80 !shadow-2xl fill-white hover:!bg-slate-800" />
-                <MiniMap 
-                    nodeColor={(n) => n.data?.color || '#3b82f6'} 
-                    maskColor="rgba(15, 23, 42, 0.8)"
-                    className="!bg-slate-900/50 !border-slate-800/80 filter backdrop-blur-md rounded-xl overflow-hidden shadow-2xl" 
-                />
-            </ReactFlow>
-
-            {loading && (
-                <div className="absolute bottom-6 right-6 z-50 bg-slate-900/90 backdrop-blur-md text-white px-5 py-2.5 rounded-full text-sm font-medium border border-blue-500/30 shadow-[0_0_20px_rgba(59,130,246,0.2)] flex items-center gap-3">
-                    <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                    Loading Data...
-                </div>
-            )}
+                    <ul className="flex-1 overflow-y-auto border-t border-rule" aria-label="Liste des nœuds">
+                        {listedNodes.length === 0 && <li className="p-4 text-ink-2">Aucun nœud ne correspond.</li>}
+                        {listedNodes.map((n) => (
+                            <li key={n.id} className="rule-row">
+                                <button
+                                    type="button" onClick={() => { activate(n); zoomToNode(n); }} aria-current={n.id === activeId ? 'true' : undefined}
+                                    className={`flex w-full items-start gap-3 px-4 py-3 text-left ${n.id === activeId ? 'bg-selected' : 'hover:bg-subtle'}`}
+                                >
+                                    <span aria-hidden="true" className="mt-1.5 h-3 w-3 shrink-0 rounded-sm" style={{ background: n.data.color }} />
+                                    <span className="min-w-0">
+                                        <span className="block break-words text-sm font-semibold text-ink">{n.data.label}</span>
+                                        <span className="meta block">{nodeTypeLabel(n.data.type)}{expandedNodes.has(n.id) ? ' · déplié' : ''}</span>
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </aside>
             </div>
         </div>
 
-        {/* Galaxy 3D Overlay */}
-        <AnimatePresence>
-            {showGalaxy && <Galaxy3D onClose={() => setShowGalaxy(false)} />}
-        </AnimatePresence>
+        {showGalaxy && <Galaxy3D onClose={() => setShowGalaxy(false)} />}
         </>
     );
 }

@@ -1,12 +1,40 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../lib/api';
-import { ArrowLeft, BookOpen, Layers, Award, ExternalLink, Calendar, FolderOpen, Database, GraduationCap, CheckCircle, Clock } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend, PieChart, Pie, Cell } from 'recharts';
-import { motion as Motion } from 'framer-motion';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import ExportWidget from '../components/ExportWidget';
+import ChartBlock from '../components/ChartBlock';
+import { PALETTE as COLORS, gridProps, axisProps, cursorProps, ChartTooltip } from '../lib/chartTheme';
+import { categoryLabel } from '../lib/cardTheme';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+const GUTTER = 'mx-auto w-full max-w-[1360px] px-5 md:px-8 lg:px-12';
+
+const DOC_TYPE_MAPPING = {
+    ART: 'Article de revue', COMM: 'Communication', OUV: 'Ouvrage', COUV: 'Chapitre d’ouvrage',
+    DOUV: 'Direction d’ouvrage / actes', PATENT: 'Brevet', OTHER: 'Autre publication', UNDEFINED: 'Non défini',
+    THESE: 'Thèse', HDR: 'HDR', REPORT: 'Rapport', POSTER: 'Poster', VIDEO: 'Vidéo', SOFTWARE: 'Logiciel',
+    LECTURE: 'Cours', PRESCONF: 'Conférence invitée', CREPORT: 'Rapport de recherche', ETHESE: 'Thèse (électronique)',
+    MEM: 'Mémoire étudiant', PROCEEDINGS: 'Actes', ISSUE: 'Numéro spécial',
+};
+
+const tick = { fill: 'currentColor', fontSize: 12 };
+const trunc = (v) => (v.length > 24 ? `${v.substring(0, 24)}…` : v);
+const toRows = (obj, n = 10) => Object.entries(obj || {}).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, n);
+
+function HBar({ rows, name, width = 170, color = COLORS[0] }) {
+    return (
+        <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={rows} layout="vertical" margin={{ top: 5, right: 16, left: 0, bottom: 5 }}>
+                <CartesianGrid {...gridProps} horizontal={false} />
+                <XAxis type="number" allowDecimals={false} {...axisProps} tick={tick} />
+                <YAxis type="category" dataKey="name" width={width} {...axisProps} tick={tick} interval={0} tickFormatter={trunc} />
+                <Tooltip content={<ChartTooltip />} cursor={cursorProps} />
+                <Bar dataKey="value" name={name} fill={color} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} />
+            </BarChart>
+        </ResponsiveContainer>
+    );
+}
 
 export default function Dashboard() {
     const { id } = useParams();
@@ -16,559 +44,227 @@ export default function Dashboard() {
     const [dbStats, setDbStats] = useState(null);
     const [phdStudents, setPhdStudents] = useState([]);
 
-    // Filters State
     const [startYear, setStartYear] = useState('');
     const [endYear, setEndYear] = useState('');
     const [selectedKeyword, setSelectedKeyword] = useState('');
     const [allKeywords, setAllKeywords] = useState([]);
 
-    const fetchData = () => {
+    const fetchData = (params) => {
         setLoading(true);
-        api.get(`/researcher/${id}`, {
-            params: {
-                start_year: startYear || undefined,
-                end_year: endYear || undefined,
-                keyword: selectedKeyword || undefined
-            }
-        })
-            .then(res => {
-                setData(res.data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error(err);
-                setError("Failed to load researcher data.");
-                setLoading(false);
-            });
+        api.get(`/researcher/${id}`, { params })
+            .then(res => { setData(res.data); setLoading(false); })
+            .catch(() => { setError('Impossible de charger les données de ce chercheur.'); setLoading(false); });
     };
 
-    // Initial Load & ID Change
     useEffect(() => {
         setStartYear('');
         setEndYear('');
         setSelectedKeyword('');
         setAllKeywords([]);
         setDbStats(null);
+        setError(null);
 
         setLoading(true);
         api.get(`/researcher/${id}`)
-            .then(res => {
-                setData(res.data);
-                setPhdStudents(res.data.phd_students || []);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error(err);
-                setError("Failed to load researcher data.");
-                setLoading(false);
-            });
+            .then(res => { setData(res.data); setPhdStudents(res.data.phd_students || []); setLoading(false); })
+            .catch(() => { setError('Impossible de charger les données de ce chercheur.'); setLoading(false); });
 
         api.get(`/api/researchers/${id}/publications`)
             .then(res => setDbStats({ pub_count: res.data.total }))
             .catch(() => {});
     }, [id]);
 
-    // Keep track of initial keywords for the dropdown so it doesn't disappear on filter
-
     useEffect(() => {
-        if (data && data.stats && data.stats.hal && allKeywords.length === 0) {
+        if (data?.stats?.hal && allKeywords.length === 0) {
             const keys = Object.keys(data.stats.hal.top_keywords || {});
             if (keys.length > 0) setAllKeywords(keys);
         }
     }, [data, allKeywords.length]);
 
-    const handleKeywordChange = (e) => {
-        setSelectedKeyword(e.target.value);
+    const apply = (e) => {
+        e?.preventDefault();
+        fetchData({ start_year: startYear || undefined, end_year: endYear || undefined, keyword: selectedKeyword || undefined });
+    };
+    const clear = () => {
+        setStartYear(''); setEndYear(''); setSelectedKeyword('');
+        fetchData({});
     };
 
-    const handleYearStartChange = (e) => {
-        const val = e.target.value;
-        setStartYear(val ? parseInt(val) : '');
-    };
-
-    const handleYearEndChange = (e) => {
-        const val = e.target.value;
-        setEndYear(val ? parseInt(val) : '');
-    };
-
-    const handleApplyFilters = () => {
-        fetchData();
-    };
-
-    const handleClearFilters = () => {
-        setStartYear('');
-        setEndYear('');
-        setSelectedKeyword('');
-        // Trigger fetch with empty params immediately
-        setLoading(true);
-        api.get(`/researcher/${id}`)
-            .then(res => {
-                setData(res.data);
-                setLoading(false);
-            })
-            .catch(() => {
-                setLoading(false);
-            });
-    };
-
-    if (loading && !data) return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-        </div>
-    );
-
-    if (error) return <div className="p-10 text-center text-red-500">{error}</div>;
+    if (error) {
+        return (
+            <div className={`${GUTTER} py-16`}>
+                <p role="alert" className="border border-danger p-4 text-danger">{error}</p>
+                <Link to="/chercheurs" className="btn-text mt-4">Retour aux chercheurs</Link>
+            </div>
+        );
+    }
+    if (loading && !data) return <p className={`${GUTTER} py-16 text-ink-2`} role="status">Chargement du profil…</p>;
+    if (!data) return null;
 
     const { profile, stats } = data;
     const hal = stats.hal;
     const dblp = stats.dblp;
-
-    // --- Data Processing Restore ---
     const sourceStats = hal.found ? hal : dblp;
+    const sourceName = hal.found ? 'HAL' : 'DBLP';
 
-    const yearData = Object.entries(sourceStats.years_distribution || {})
-        .map(([year, count]) => ({ year, count }))
-        .sort((a, b) => a.year - b.year);
-
-    const DOC_TYPE_MAPPING = {
-        'ART': 'Journal Article',
-        'COMM': 'Conference Paper',
-        'OUV': 'Book',
-        'COUV': 'Book Chapter',
-        'DOUV': 'Book Direction / Proceedings',
-        'PATENT': 'Patent',
-        'OTHER': 'Other Publication',
-        'UNDEFINED': 'Undefined',
-        'THESE': 'Thesis',
-        'HDR': 'Habilitation (HDR)',
-        'REPORT': 'Report',
-        'POSTER': 'Poster',
-        'VIDEO': 'Video',
-        'SOFTWARE': 'Software',
-        'LECTURE': 'Lecture',
-        'MAP': 'Map',
-        'IMG': 'Image',
-        'SON': 'Sound',
-        'PRESCONF': 'Keynote / Invited Talk',
-        'CREPORT': 'Research Report',
-        'ETHESE': 'Thesis (Electronic)',
-        'MEM': 'Student Memoir',
-        'PROCEEDINGS': 'Proceedings',
-        'ISSUE': 'Special Issue',
-        'BLOG': 'Blog Post',
-        'NOTICE': 'Encyclopedia Entry',
-        'TRAD': 'Translation'
-    };
-
-    const allTypeData = Object.entries(sourceStats.types_distribution || {})
-        .map(([name, value]) => ({
-            name: DOC_TYPE_MAPPING[name] || name,
-            value
-        }))
+    const yearRows = Object.entries(sourceStats.years_distribution || {})
+        .map(([year, count]) => ({ name: year, value: count }))
+        .sort((a, b) => a.name - b.name);
+    const allTypes = Object.entries(sourceStats.types_distribution || {})
+        .map(([name, value]) => ({ name: DOC_TYPE_MAPPING[name] || name, value }))
         .sort((a, b) => b.value - a.value);
-
-    // Filter to Top 4 + Others
-    const top4 = allTypeData.slice(0, 4);
-    const rest = allTypeData.slice(4);
-    const othersCount = rest.reduce((acc, curr) => acc + curr.value, 0);
-
-    const typeData = othersCount > 0
-        ? [...top4, { name: 'Others', value: othersCount }]
-        : top4;
-
-    // -------------------------------
-    // -------------------------------
+    const rest = allTypes.slice(5).reduce((a, c) => a + c.value, 0);
+    const typeRows = rest > 0 ? [...allTypes.slice(0, 5), { name: 'Autres', value: rest }] : allTypes.slice(0, 5);
+    const keywordRows = toRows(sourceStats.top_keywords);
+    const venueRows = toRows(sourceStats.top_venues || sourceStats.top_journals);
+    const collabRows = toRows(sourceStats.top_collaborators);
+    const period = yearRows.length ? `${yearRows[0].name}–${yearRows[yearRows.length - 1].name}` : 'toutes années';
+    const pubCount = dbStats ? dbStats.pub_count : hal.total_publications;
+    const activePhd = phdStudents.filter(d => d.status !== 'defended').length;
 
     return (
-        <div className="max-w-7xl mx-auto px-6 pb-20">
-            <Link to="/" className="inline-flex items-center space-x-2 text-slate-500 hover:text-blue-600 mb-6 transition">
-                <ArrowLeft className="w-4 h-4" /> <span>Back to Researchers</span>
+        <div className={`${GUTTER} pb-20`}>
+            <Link to="/chercheurs" className="btn-text mt-8">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Retour aux chercheurs
             </Link>
 
-            {/* Header Profile */}
-            <Motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="glass-card p-8 mb-8 flex flex-col md:flex-row items-center md:items-start gap-8 bg-white"
-            >
-                {/* ... existing header content ... */}
-                <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white text-3xl font-bold shadow-lg">
-                    {profile.name.charAt(0)}
-                </div>
-                <div className="flex-1 text-center md:text-left">
-                    <h1 className="text-3xl font-bold text-slate-800 mb-2">{profile.name}</h1>
-                    <div className="flex flex-wrap justify-center md:justify-start gap-4 text-slate-500 mb-4">
-                        {profile.category && <span className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-sm font-medium">{profile.category.replace('_', ' ')}</span>}
-                        {profile.office && <span className="flex items-center gap-1"><Layers className="w-4 h-4" /> {profile.office}</span>}
-                    </div>
-                    {/* DB Stats Banner */}
-                    <div className="flex flex-wrap gap-3">
-                        <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
-                            <Database className="w-4 h-4 text-blue-500" />
-                            <span className="text-sm font-bold text-blue-700 dark:text-blue-300">
-                                {dbStats ? dbStats.pub_count : hal.total_publications ?? '–'} Publications
-                            </span>
-                            <span className="text-xs text-blue-400">(HAL warehouse)</span>
-                        </div>
-                        {hal.top_collaborators && (
-                            <div className="flex items-center gap-2 px-4 py-2 bg-purple-50 dark:bg-purple-900/20 rounded-xl">
-                                <Award className="w-4 h-4 text-purple-500" />
-                                <span className="text-sm font-bold text-purple-700 dark:text-purple-300">
-                                    {Object.keys(hal.top_collaborators).length} Collaborators
-                                </span>
-                            </div>
-                        )}
-                        {phdStudents.length > 0 && (
-                            <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl">
-                                <GraduationCap className="w-4 h-4 text-emerald-500" />
-                                <span className="text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                                    {phdStudents.filter(d => d.status !== 'defended').length} PhD Student{phdStudents.filter(d => d.status !== 'defended').length !== 1 ? 's' : ''}
-                                </span>
-                            </div>
-                        )}
-                        {profile.url_listic && (
-                            <a href={profile.url_listic} target="_blank" rel="noreferrer"
-                                className="flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-700 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition">
-                                <ExternalLink className="w-4 h-4" /> LISTIC Profile
-                            </a>
-                        )}
-                    </div>
-                </div>
-            </Motion.div>
+            <header className="border-b border-rule pb-8 pt-6">
+                <p className="kicker mb-3">{categoryLabel(profile.category) || 'Chercheur'}</p>
+                <h1 className="text-[clamp(2rem,3.4vw,3.5rem)] leading-[1.08]">{profile.name}</h1>
+                <dl className="mt-6 grid max-w-3xl grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+                    <div><dt className="meta">Publications</dt><dd className="font-serif text-3xl font-semibold tabular">{pubCount ?? '–'}</dd></div>
+                    {hal.top_collaborators && <div><dt className="meta">Co-auteurs</dt><dd className="font-serif text-3xl font-semibold tabular">{Object.keys(hal.top_collaborators).length}</dd></div>}
+                    {phdStudents.length > 0 && <div><dt className="meta">Doctorants actifs</dt><dd className="font-serif text-3xl font-semibold tabular">{activePhd}</dd></div>}
+                    {profile.office && <div><dt className="meta">Bureau</dt><dd className="text-lg">{profile.office}</dd></div>}
+                </dl>
+                <p className="meta mt-3">Publications : entrepôt HAL local. Les effectifs décrivent l’activité, ils ne mesurent pas la qualité.</p>
+                {profile.url_listic && (
+                    <a href={profile.url_listic} target="_blank" rel="noreferrer" className="btn-secondary mt-5">
+                        Page sur le site du LISTIC <ExternalLink className="h-4 w-4" aria-hidden="true" /><span className="sr-only"> (nouvel onglet)</span>
+                    </a>
+                )}
+            </header>
 
-            {/* Filters Section */}
-            <div className="bg-white p-6 rounded-xl shadow-sm mb-8 border border-gray-100 flex flex-wrap gap-6 items-end justify-between">
-                <div className="flex flex-wrap gap-6 items-end">
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">From Year</label>
-                        <input
-                            type="number"
-                            placeholder="e.g. 2015"
-                            value={startYear}
-                            onChange={handleYearStartChange}
-                            className="border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-32"
-                        />
+            <form onSubmit={apply} aria-label="Filtres" className="my-8 flex flex-wrap items-end justify-between gap-4">
+                <div className="flex flex-wrap items-end gap-4">
+                    <div>
+                        <label htmlFor="d-y0" className="field-label">Depuis l’année</label>
+                        <input id="d-y0" type="number" inputMode="numeric" placeholder="2015" className="field w-32" value={startYear} onChange={e => setStartYear(e.target.value ? parseInt(e.target.value, 10) : '')} />
                     </div>
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">To Year</label>
-                        <input
-                            type="number"
-                            placeholder="e.g. 2025"
-                            value={endYear}
-                            onChange={handleYearEndChange}
-                            className="border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-32"
-                        />
+                    <div>
+                        <label htmlFor="d-y1" className="field-label">Jusqu’à l’année</label>
+                        <input id="d-y1" type="number" inputMode="numeric" placeholder="2025" className="field w-32" value={endYear} onChange={e => setEndYear(e.target.value ? parseInt(e.target.value, 10) : '')} />
                     </div>
-                    <div className="flex flex-col gap-1 min-w-[200px]">
-                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Filter by Topic</label>
-                        <select
-                            value={selectedKeyword}
-                            onChange={handleKeywordChange}
-                            className="border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                        >
-                            <option value="">All Topics</option>
-                            {allKeywords.map((kw, i) => (
-                                <option key={i} value={kw}>{kw}</option>
-                            ))}
+                    <div>
+                        <label htmlFor="d-kw" className="field-label">Thématique</label>
+                        <select id="d-kw" className="field w-56" value={selectedKeyword} onChange={e => setSelectedKeyword(e.target.value)}>
+                            <option value="">Toutes</option>
+                            {allKeywords.map(kw => <option key={kw} value={kw}>{kw}</option>)}
                         </select>
                     </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex gap-4">
-                        <button
-                            onClick={handleApplyFilters}
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md shadow-sm transition"
-                        >
-                            Apply Filters
-                        </button>
-
-                        {(startYear || endYear || selectedKeyword) && (
-                            <button
-                                onClick={handleClearFilters}
-                                className="bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold py-2 px-4 rounded-md transition"
-                            >
-                                Clear
-                            </button>
-                        )}
-                    </div>
+                    <button type="submit" className="btn-primary">Appliquer</button>
+                    {(startYear || endYear || selectedKeyword) && <button type="button" onClick={clear} className="btn-secondary">Réinitialiser</button>}
                 </div>
-
                 <ExportWidget
                     data={data}
                     jsonFilename={`${profile.name.replace(/\s+/g, '_')}_stats`}
                     csvOptions={[
-                        { label: "Publication Timeline", data: yearData, filename: `${profile.name}_timeline`, description: "Publications per year" },
-                        { label: "Recent Publications", data: sourceStats.recent_publications, filename: `${profile.name}_recent_pubs`, description: "List of papers" },
-                        {
-                            label: "Research Topics",
-                            data: sourceStats.top_keywords ? Object.entries(sourceStats.top_keywords).map(([k, v]) => ({ keyword: k, count: v })) : [],
-                            filename: `${profile.name}_keywords`,
-                            description: "Topic frequency"
-                        },
-                        {
-                            label: "Collaborators",
-                            data: sourceStats.top_collaborators ? Object.entries(sourceStats.top_collaborators).map(([k, v]) => ({ name: k, count: v })) : [],
-                            filename: `${profile.name}_collaborators`,
-                            description: "Top co-authors"
-                        },
+                        { label: 'Publications par année', data: yearRows, filename: `${profile.name}_timeline`, description: 'Effectifs annuels' },
+                        { label: 'Publications récentes', data: sourceStats.recent_publications, filename: `${profile.name}_recent_pubs`, description: 'Liste' },
+                        { label: 'Thématiques', data: keywordRows, filename: `${profile.name}_keywords`, description: 'Fréquence' },
+                        { label: 'Co-auteurs', data: collabRows, filename: `${profile.name}_collaborators`, description: 'Co-auteurs fréquents' },
                     ]}
                 />
-            </div>
-
-            {/* Visualizations - Wait I need to keep the code flow correct */}
-
-            {/* Visualizations */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-
-                {/* Timeline */}
-                <Motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.1 }}
-                    className="glass-card p-6 bg-white"
-                >
-                    <h3 className="text-lg font-bold text-slate-700 mb-6 flex items-center gap-2">
-                        <Calendar className="w-5 h-5 text-blue-500" /> Publication Timeline
-                    </h3>
-                    <div className="h-64">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={yearData}>
-                                <defs>
-                                    <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8} />
-                                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                <XAxis dataKey="year" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                                <Area type="monotone" dataKey="count" stroke="#3b82f6" fillOpacity={1} fill="url(#colorCount)" />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </div>
-                </Motion.div>
-
-                {/* Document Types */}
-                <Motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.2 }}
-                    className="glass-card p-6 bg-white"
-                >
-                    <h3 className="text-lg font-bold text-slate-700 mb-6 flex items-center gap-2">
-                        <BookOpen className="w-5 h-5 text-emerald-500" /> Document Types
-                    </h3>
-                    <div className="h-64 flex items-center justify-center">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <Pie
-                                    data={typeData}
-                                    innerRadius={60}
-                                    outerRadius={80}
-                                    paddingAngle={5}
-                                    dataKey="value"
-                                >
-                                    {typeData.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                    ))}
-                                </Pie>
-                                <Tooltip />
-                                <Legend verticalAlign="bottom" height={36} iconType="circle" />
-                            </PieChart>
-                        </ResponsiveContainer>
-                    </div>
-                </Motion.div>
-            </div>
-
-            {/* Keywords Cloud & Recent Pubs & Collaborators & Venues */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-                {/* Keywords Bar Chart */}
-                {sourceStats.top_keywords && Object.keys(sourceStats.top_keywords).length > 0 && (
-                    <div className="lg:col-span-1 glass-card p-6 bg-white">
-                        <h3 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
-                            <Layers className="w-5 h-5 text-indigo-500" /> Research Topics
-                        </h3>
-                        <div className="h-[400px]">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart
-                                    data={Object.entries(sourceStats.top_keywords)
-                                        .map(([name, value]) => ({ name, value }))
-                                        .sort((a, b) => b.value - a.value)
-                                        .slice(0, 10)}
-                                    layout="vertical"
-                                    margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                                >
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f0f0f0" />
-                                    <XAxis type="number" stroke="#9ca3af" tick={{ fontSize: 10 }} />
-                                    <YAxis
-                                        type="category"
-                                        dataKey="name"
-                                        width={140}
-                                        tick={{ fontSize: 11 }}
-                                        stroke="#64748b"
-                                        tickFormatter={(value) => value.length > 20 ? `${value.substring(0, 20)}...` : value}
-                                    />
-                                    <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                                    <Bar dataKey="value" name="Occurrences" fill="#8b5cf6" radius={[0, 4, 4, 0]} barSize={20} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div>
-                )}
-
-                {/* Collaborators */}
-                <div className="lg:col-span-2 glass-card p-6 bg-white">
-                    <h3 className="text-lg font-bold text-slate-700 mb-4">Top Collaborators</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {sourceStats.top_collaborators && Object.entries(sourceStats.top_collaborators).slice(0, 10).map(([name, count], i) => (
-                            <div key={i} className="flex justify-between items-center p-2 rounded hover:bg-slate-50 border-b border-slate-50 last:border-0">
-                                <span className="font-medium text-slate-700 truncate" title={name}>{name}</span>
-                                <span className="text-xs font-bold text-blue-500 bg-blue-50 px-2 py-1 rounded-full">{count} Papiers</span>
-                            </div>
-                        ))}
-                        {(!sourceStats.top_collaborators || Object.keys(sourceStats.top_collaborators).length === 0) && (
-                            <div className="text-slate-400 italic">No collaborator info available.</div>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {/* Venues & Recent Pubs */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-                {/* Venues Bar Chart */}
-                <div className="glass-card p-6 bg-white">
-                    <h3 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
-                        <Award className="w-5 h-5 text-purple-500" /> Top Venues & Journals
-                    </h3>
-                    <div className="h-[400px]">
-                        {(sourceStats.top_venues || sourceStats.top_journals) ? (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart
-                                    data={Object.entries(sourceStats.top_venues || sourceStats.top_journals || {})
-                                        .map(([name, value]) => ({ name, value }))
-                                        .sort((a, b) => b.value - a.value)
-                                        .slice(0, 10)}
-                                    layout="vertical"
-                                    margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                                >
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f0f0f0" />
-                                    <XAxis type="number" stroke="#9ca3af" tick={{ fontSize: 10 }} />
-                                    <YAxis
-                                        type="category"
-                                        dataKey="name"
-                                        width={140}
-                                        tick={{ fontSize: 11 }}
-                                        stroke="#64748b"
-                                        tickFormatter={(value) => value.length > 20 ? `${value.substring(0, 20)}...` : value}
-                                    />
-                                    <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                                    <Bar dataKey="value" name="Publications" fill="#d946ef" radius={[0, 4, 4, 0]} barSize={20} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        ) : (
-                            <div className="text-slate-400 italic h-full flex items-center justify-center">No venue info available.</div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Recent Pubs */}
-                <div className="glass-card p-6 bg-white">
-                    <h3 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
-                        <Calendar className="w-5 h-5 text-blue-500" /> Latest Publications
-                    </h3>
-                    <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                        {sourceStats.recent_publications?.map((pub, i) => (
-                            <div key={i} className="flex gap-4 items-start p-3 bg-slate-50 rounded-lg border border-slate-100 hover:border-blue-200 transition">
-                                <div className="mt-1 min-w-[40px] text-center">
-                                    <span className="block text-sm font-bold text-slate-700">{pub.year || pub.producedDateY_i}</span>
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <a href={pub.url || `https://scholar.google.com/scholar?q=${encodeURIComponent(pub.title || pub.title_s?.[0])}`}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="block font-medium text-slate-800 hover:text-blue-600 truncate transition mb-1"
-                                        title={pub.title || pub.title_s?.[0]}
-                                    >
-                                        {pub.title || pub.title_s?.[0]}
-                                    </a>
-                                    <div className="text-xs text-slate-500 truncate">{pub.venue || pub.journalTitle_s}</div>
-                                </div>
-                            </div>
-                        ))}
-                        {(!sourceStats.recent_publications || sourceStats.recent_publications.length === 0) && (
-                            <div className="text-slate-400 italic">No recent publications found.</div>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {/* PhD Students Panel */}
-            {phdStudents.length > 0 && (
-                <Motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.3 }}
-                    className="glass-card p-6 bg-white mb-8"
-                >
-                    <h3 className="text-lg font-bold text-slate-700 mb-5 flex items-center gap-2">
-                        <GraduationCap className="w-5 h-5 text-emerald-500" />
-                        PhD Students Supervised
-                        <span className="ml-2 px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold">
-                            {phdStudents.length}
-                        </span>
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                        {phdStudents.map((doc, i) => (
-                            <div key={i} className={`p-4 rounded-xl border ${
-                                doc.status === 'defended'
-                                    ? 'border-slate-200 bg-slate-50 dark:bg-slate-800/30'
-                                    : 'border-emerald-100 bg-emerald-50 dark:bg-emerald-900/10'
-                            }`}>
-                                <div className="flex items-start justify-between gap-2 mb-2">
-                                    <p className="font-semibold text-slate-800 dark:text-white text-sm leading-tight">{doc.name}</p>
-                                    <span className={`flex-shrink-0 flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${
-                                        doc.status === 'defended'
-                                            ? 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400'
-                                            : 'bg-emerald-200 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400'
-                                    }`}>
-                                        {doc.status === 'defended'
-                                            ? <><CheckCircle className="w-3 h-3" /> Defended</>
-                                            : <><Clock className="w-3 h-3" /> Active</>
-                                        }
-                                    </span>
-                                </div>
-                                {doc.sujet && doc.sujet !== 'Non trouve' && (
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-2">{doc.sujet}</p>
-                                )}
-                                <div className="flex flex-wrap gap-2 text-xs text-slate-500">
-                                    {doc.start_date && (
-                                        <span className="flex items-center gap-1">
-                                            <Calendar className="w-3 h-3" />
-                                            Since {doc.start_date.substring(0, 7)}
-                                        </span>
-                                    )}
-                                    {doc.theme && doc.theme !== 'Non trouve' && (
-                                        <span className="px-1.5 py-0.5 bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 rounded font-medium">
-                                            {doc.theme}
-                                        </span>
-                                    )}
-                                    {doc.defense_date && (
-                                        <span className="text-slate-400">Defended {doc.defense_date}</span>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </Motion.div>
-            )}
+            </form>
+            <p role="status" aria-live="polite" className="sr-only">{loading ? 'Mise à jour…' : ''}</p>
 
             {!hal.found && !dblp.found && (
-                <div className="mt-8 p-4 bg-yellow-50 text-yellow-700 rounded-lg text-center">
-                    We couldn't find detailed statistics for this researcher in public databases (HAL/DBLP).
-                </div>
+                <p className="mb-8 border border-warning p-4 text-warning">Aucune statistique détaillée n’a été trouvée pour ce chercheur dans les bases publiques (HAL, DBLP).</p>
             )}
 
+            <div className="space-y-14">
+                <ChartBlock title="Combien de publications par année ?" source={sourceName} period={period} unit="publications par an" rows={yearRows} nameLabel="Année" valueLabel="Publications" height={280}>
+                    <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={yearRows} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                            <CartesianGrid {...gridProps} vertical={false} />
+                            <XAxis dataKey="name" {...axisProps} tick={tick} />
+                            <YAxis allowDecimals={false} {...axisProps} tick={tick} />
+                            <Tooltip content={<ChartTooltip />} cursor={{ stroke: COLORS[0] }} />
+                            <Area type="linear" dataKey="value" name="Publications" stroke={COLORS[0]} strokeWidth={2} fill={COLORS[0]} fillOpacity={0.12} dot={{ fill: COLORS[0], r: 3, strokeWidth: 0 }} isAnimationActive={false} />
+                        </AreaChart>
+                    </ResponsiveContainer>
+                </ChartBlock>
+
+                <ChartBlock title="Quels types de documents ?" source={sourceName} period={period} unit="documents" rows={typeRows} nameLabel="Type" valueLabel="Documents" height={260}>
+                    <HBar rows={typeRows} name="Documents" width={190} />
+                </ChartBlock>
+
+                <ChartBlock title="Sur quelles thématiques ?" description="Les 10 mots-clés les plus fréquents." source={sourceName} period={period} unit="occurrences" rows={keywordRows} nameLabel="Mot-clé" valueLabel="Occurrences" height={400}>
+                    <HBar rows={keywordRows} name="Occurrences" />
+                </ChartBlock>
+
+                <ChartBlock title="Dans quels lieux de publication ?" description="Revues et conférences les plus fréquentes." source={sourceName} period={period} unit="publications" rows={venueRows} nameLabel="Revue ou conférence" valueLabel="Publications" height={400}>
+                    <HBar rows={venueRows} name="Publications" />
+                </ChartBlock>
+
+                <section aria-labelledby="co-h" className="border-t border-rule pt-6">
+                    <h2 id="co-h" className="text-2xl">Avec quels co-auteurs ?</h2>
+                    <p className="meta mt-1">Source : {sourceName} · Unité : articles co-signés. Cette liste décrit des collaborations, pas une performance.</p>
+                    {collabRows.length === 0 ? <p className="mt-4 text-ink-2">Aucune information sur les co-auteurs.</p> : (
+                        <ul className="mt-4 grid gap-x-10 border-t border-rule md:grid-cols-2">
+                            {collabRows.map(c => (
+                                <li key={c.name} className="rule-row flex justify-between gap-3 py-2 text-sm">
+                                    <span className="truncate" title={c.name}>{c.name}</span>
+                                    <span className="tabular text-ink-2">{c.value} article{c.value > 1 ? 's' : ''}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+
+                <section aria-labelledby="rp-h" className="border-t border-rule pt-6">
+                    <h2 id="rp-h" className="text-2xl">Publications récentes</h2>
+                    <p className="meta mt-1">Source : {sourceName}. Les liens ouvrent la publication ou, à défaut, une recherche Google Scholar.</p>
+                    {!sourceStats.recent_publications?.length ? <p className="mt-4 text-ink-2">Aucune publication récente trouvée.</p> : (
+                        <ul className="mt-4 border-t border-rule">
+                            {sourceStats.recent_publications.map((pub, i) => {
+                                const title = pub.title || pub.title_s?.[0];
+                                return (
+                                    <li key={i} className="rule-row grid gap-x-4 py-3 sm:grid-cols-[4rem_1fr]">
+                                        <span className="tabular text-ink-2">{pub.year || pub.producedDateY_i}</span>
+                                        <span>
+                                            <a href={pub.url || `https://scholar.google.com/scholar?q=${encodeURIComponent(title || '')}`} target="_blank" rel="noreferrer" className="font-semibold text-action underline underline-offset-2">
+                                                {title}<span className="sr-only"> (nouvel onglet)</span>
+                                            </a>
+                                            <span className="meta block">{pub.venue || pub.journalTitle_s}</span>
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                </section>
+
+                {phdStudents.length > 0 && (
+                    <section aria-labelledby="phd-h" className="border-t border-rule pt-6">
+                        <h2 id="phd-h" className="text-2xl">Doctorants encadrés <span className="tabular text-ink-2">({phdStudents.length})</span></h2>
+                        <ul className="mt-4 border-t border-rule">
+                            {phdStudents.map((doc, i) => (
+                                <li key={i} className="rule-row py-3">
+                                    <p className="flex flex-wrap items-baseline gap-x-3">
+                                        <span className="font-semibold">{doc.name}</span>
+                                        <span className="rounded border border-control px-2 text-sm text-ink-2">{doc.status === 'defended' ? 'Soutenu' : 'En cours'}</span>
+                                    </p>
+                                    {doc.sujet && doc.sujet !== 'Non trouve' && <p className="mt-1 text-ink-2">{doc.sujet}</p>}
+                                    <p className="meta mt-1">
+                                        {[doc.start_date && `Depuis ${doc.start_date.substring(0, 7)}`, doc.theme && doc.theme !== 'Non trouve' && doc.theme, doc.defense_date && `Soutenance : ${doc.defense_date}`].filter(Boolean).join(' · ')}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+            </div>
         </div>
     );
 }

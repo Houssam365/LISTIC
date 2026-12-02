@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 
 export default function useTheme() {
-    const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
+    const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
 
     useEffect(() => {
         const root = window.document.documentElement;
